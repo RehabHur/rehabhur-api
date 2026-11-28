@@ -12,6 +12,7 @@ import {
   teacherRoutes,
   userRoutes,
   comissionRoutes,
+  programRoutes
 } from "./routes/index.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 
@@ -54,6 +55,7 @@ app.use("/api/v1/options", optionRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/comissions", comissionRoutes);
+app.use("/api/v1/programs", programRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

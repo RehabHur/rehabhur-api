@@ -1,6 +1,7 @@
 import { PatientRepository } from "../repository/patients.repository.js";
 import { StudentRepository } from "../repository/stuents.repository.js";
 import { Patient } from "../models/patient.model.js";
+import { Program } from "../models/program.model.js";
 import {
   CreatePatientDto,
   ListPatientsQuery,
@@ -136,5 +137,11 @@ export class PatientService {
         );
       }
     }
+  }
+
+  async findPrograms(patientId: number): Promise<Program[]> {
+    await this.findById(patientId);
+
+    return this.repository!.findProgramsByPatient(patientId);
   }
 }

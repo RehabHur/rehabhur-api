@@ -4,6 +4,11 @@ import {
   toPatientResponseDto,
   type PatientResponseDto,
 } from "../dtos/patient-response.dto.js";
+
+import {
+  toProgramResponseDto,
+  type ProgramResponseDto,
+} from "../dtos/program-response.dto.js";
 import { parseListQuery } from "../middlewares/validate.js";
 import type {
   AssignStudentsToPatientDto,
@@ -68,7 +73,11 @@ export class PatientController {
   };
 
   addStudents = async (
-    req: Request<{ id: string }, PatientResponseDto, AssignStudentsToPatientDto>,
+    req: Request<
+      { id: string },
+      PatientResponseDto,
+      AssignStudentsToPatientDto
+    >,
     res: Response<PatientResponseDto>,
   ): Promise<void> => {
     const patientId = Number(req.params.id);
@@ -82,7 +91,11 @@ export class PatientController {
   };
 
   removeStudents = async (
-    req: Request<{ id: string }, PatientResponseDto, AssignStudentsToPatientDto>,
+    req: Request<
+      { id: string },
+      PatientResponseDto,
+      AssignStudentsToPatientDto
+    >,
     res: Response<PatientResponseDto>,
   ): Promise<void> => {
     const patientId = Number(req.params.id);
@@ -93,5 +106,13 @@ export class PatientController {
     res
       .status(200)
       .json(toPatientResponseDto(updated, { includeStudents: true }));
+  };
+
+  findPrograms = async (
+    req: Request<{ id: string }>,
+    res: Response,
+  ): Promise<void> => {
+    const programs = await this.service.findPrograms(Number(req.params.id));
+    res.status(200).json(programs.map(toProgramResponseDto));
   };
 }

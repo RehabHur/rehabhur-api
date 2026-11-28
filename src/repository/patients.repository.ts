@@ -1,4 +1,5 @@
 import { Patient } from "../models/patient.model.js";
+import { Program } from "../models/program.model.js";
 import { patients } from "../mocks/patient.mock.js";
 import { students } from "../mocks/student.mock.js";
 import { getPrismaClient } from "../lib/prisma.js";
@@ -22,9 +23,12 @@ export class PatientRepository {
       return patient ? { ...patient } : null;
     }
 
-    return getPrismaClient().patient.findUnique({ where: { id } , include: {
-      students:true
-    } });
+    return getPrismaClient().patient.findUnique({
+      where: { id },
+      include: {
+        students: true,
+      },
+    });
   }
 
   async findByEmail(email: string): Promise<Patient | null> {
@@ -89,7 +93,6 @@ export class PatientRepository {
     return getPrismaClient().patient.delete({ where: { id } });
   }
 
-  
   async addStudents(patientId: number, studentIds: number[]): Promise<Patient> {
     if (process.env.NODE_ENV === "test") {
       const index = patients.findIndex((patient) => patient.id === patientId);
@@ -168,6 +171,20 @@ export class PatientRepository {
         },
       },
       include: { students: true },
+    });
+  }
+
+  async findProgramsByPatient(patientId: number): Promise<Program[]> {
+    return getPrismaClient().program.findMany({
+      where: {
+        patientId: patientId,
+        status: "APPROVED",
+      },
+      include: {
+        patient: { select: { id: true, name: true, last_name: true } },
+        student: { select: { id: true, name: true, last_name: true } },
+        exercises: true,
+      },
     });
   }
 }
