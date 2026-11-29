@@ -8,6 +8,7 @@ export const createProgramSchema = z.object({
   exerciseIds: z
     .array(z.number().int().positive())
     .min(1, "Debe incluir al menos un ejercicio"),
+  status: z.enum(["DRAFT", "PENDING"]).default("DRAFT"),
 });
 
 export const updateProgramSchema = z

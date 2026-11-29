@@ -1,4 +1,4 @@
-import type { Commission, Patient } from "../generated/prisma/client.js";
+import type { Commission, Patient, Program } from "../generated/prisma/client.js";
 import type { Student } from "../models/student.model.js";
 
 export type StudentWithRelations = Omit<Student, "commission" | "patients"> & {
@@ -16,11 +16,12 @@ export interface StudentResponseDto {
   commissionId: number | null;
   commission?: Commission | null;
   patients?: Patient[];
+  programs?: Program[];
 }
 
 export const toStudentResponseDto = (
   student: StudentWithRelations,
-  options?: { includeCommission?: boolean; includePatients?: boolean },
+  options?: { includeCommission?: boolean; includePatients?: boolean, includePrograms?: boolean },
 ): StudentResponseDto => {
   const dto: StudentResponseDto = {
     id: student.id,
@@ -29,7 +30,8 @@ export const toStudentResponseDto = (
     email: student.email,
     dni: student.dni,
     commissionId: student.commissionId ?? null,
-    patients : student.patients
+    patients: student.patients,
+    programs: student.programs,
   };
 
   if (options?.includeCommission && student.commission !== undefined) {
@@ -38,6 +40,11 @@ export const toStudentResponseDto = (
 
   if (options?.includePatients && student.patients !== undefined) {
     dto.patients = student.patients;
+  }
+
+
+  if (options?.includePrograms && student.programs !== undefined) {
+    dto.programs = student.programs;
   }
 
   return dto;

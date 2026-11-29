@@ -24,6 +24,7 @@ enum ProgramStatus {
   PENDING
   APPROVED
   REJECTED
+  DRAFT
 }
 
 // ==========================================
@@ -120,7 +121,7 @@ model Exercise {
 model Program {
   id          Int           @id @default(autoincrement())
   name        String
-  status      ProgramStatus @default(PENDING)
+  status      ProgramStatus @default(DRAFT)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   

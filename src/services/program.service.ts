@@ -16,7 +16,7 @@ export class ProgramService {
     private readonly repository: ProgramRepository,
     private readonly studentRepository: StudentRepository,
     private readonly exerciseRepository: ExerciseRepository,
-  ) {}
+  ) { }
 
   async findAll(
     query: ListProgramsQuery = { page: 1, limit: 10 },
@@ -89,12 +89,8 @@ export class ProgramService {
   async update(id: number, data: UpdateProgramDto): Promise<Program> {
     const current = await this.findById(id);
 
-    if (current.status !== "REJECTED") {
-      throw new AppError(
-        400,
-        "PROGRAM_NOT_EDITABLE",
-        "Solo se pueden editar programas rechazados",
-      );
+    if (current.status !== "DRAFT" && current.status !== "REJECTED") {
+      throw new AppError(400, "PROGRAM_NOT_EDITABLE", "Solo se pueden editar programas en borrador o rechazados");
     }
 
     if (data.exerciseIds) {

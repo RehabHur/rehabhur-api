@@ -67,6 +67,7 @@ export class StudentRepository {
       include: {
         commission: true,
         patients: true,
+        programs: true
       },
     });
   }
