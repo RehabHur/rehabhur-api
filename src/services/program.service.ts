@@ -16,7 +16,7 @@ export class ProgramService {
     private readonly repository: ProgramRepository,
     private readonly studentRepository: StudentRepository,
     private readonly exerciseRepository: ExerciseRepository,
-  ) { }
+  ) {}
 
   async findAll(
     query: ListProgramsQuery = { page: 1, limit: 10 },
@@ -90,7 +90,11 @@ export class ProgramService {
     const current = await this.findById(id);
 
     if (current.status !== "DRAFT" && current.status !== "REJECTED") {
-      throw new AppError(400, "PROGRAM_NOT_EDITABLE", "Solo se pueden editar programas en borrador o rechazados");
+      throw new AppError(
+        400,
+        "PROGRAM_NOT_EDITABLE",
+        "Solo se pueden editar programas en borrador o rechazados",
+      );
     }
 
     if (data.exerciseIds) {
@@ -139,7 +143,12 @@ export class ProgramService {
   }
 
   async delete(id: number): Promise<void> {
-    await this.findById(id);
+    const program = await this.findById(id);
+
+    if (!program) {
+      throw new AppError(403, "FORBIDDEN", "Docente no encontrado");
+    }
+
     await this.repository.delete(id);
   }
 }

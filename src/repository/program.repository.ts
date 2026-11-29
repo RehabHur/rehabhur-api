@@ -23,11 +23,12 @@ export class ProgramRepository {
   }
 
   async create(data: CreateProgramDto): Promise<Program> {
-    const { studentId, patientId, exerciseIds, ...programData } = data;
+    const { studentId, patientId, exerciseIds, status, ...programData } = data;
 
     return getPrismaClient().program.create({
       data: {
         ...programData,
+        ...(status && { status }),
         student: { connect: { id: studentId } },
         patient: { connect: { id: patientId } },
         exercises: {
@@ -67,18 +68,20 @@ export class ProgramRepository {
     });
   }
 
-
-async updateStatus(id: number, status: "APPROVED" | "REJECTED"): Promise<Program> {
-  return getPrismaClient().program.update({
-    where: { id },
-    data: { status },
-    include: {
-      patient: { select: { id: true, name: true, last_name: true } },
-      student: { select: { id: true, name: true, last_name: true } },
-      exercises: true,
-    },
-  });
-}
+  async updateStatus(
+    id: number,
+    status: "APPROVED" | "REJECTED",
+  ): Promise<Program> {
+    return getPrismaClient().program.update({
+      where: { id },
+      data: { status },
+      include: {
+        patient: { select: { id: true, name: true, last_name: true } },
+        student: { select: { id: true, name: true, last_name: true } },
+        exercises: true,
+      },
+    });
+  }
 
   async isTeacherInStudentCommission(
     teacherId: number,
