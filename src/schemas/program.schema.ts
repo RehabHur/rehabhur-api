@@ -18,6 +18,7 @@ export const updateProgramSchema = z
       .array(z.number().int().positive())
       .min(1, "Debe incluir al menos un ejercicio")
       .optional(),
+    status: z.enum(["DRAFT", "PENDING"]).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
