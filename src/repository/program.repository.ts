@@ -8,7 +8,13 @@ import {
 
 export class ProgramRepository {
   async findAll(): Promise<Program[]> {
-    return getPrismaClient().program.findMany();
+    return getPrismaClient().program.findMany({
+      include: {
+        patient: { select: { id: true, name: true, last_name: true } },
+        student: { select: { id: true, name: true, last_name: true } },
+        exercises: false,
+      },
+    });
   }
 
   async findById(id: number): Promise<Program | null> {
