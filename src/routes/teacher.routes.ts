@@ -19,7 +19,7 @@ const controller = new TeacherController(service);
 const router = Router();
 
 router.use(authenticate);
-router.use(requireRole("admin", "docente"));
+router.use(requireRole("admin"));
 
 router
   .get("/", controller.findAll)

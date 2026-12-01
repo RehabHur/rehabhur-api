@@ -14,14 +14,14 @@ const router = Router();
 
 router.use(authenticate);
 
-const editorOnly = requireRole("admin", "docente");
+const adminOnly = requireRole("admin");
 
 router
   .get("/", controller.findAll)
   .get("/:id", validateIdParam, controller.findById)
-  .post("/", editorOnly, schemaValidator(createExerciseSchema), controller.create)
-  .patch("/:id", editorOnly, validateIdParam, schemaValidator(updateExerciseSchema), controller.update)
-  .delete("/:id", editorOnly, validateIdParam, controller.delete);
+  .post("/", adminOnly, schemaValidator(createExerciseSchema), controller.create)
+  .patch("/:id", adminOnly, validateIdParam, schemaValidator(updateExerciseSchema), controller.update)
+  .delete("/:id", adminOnly, validateIdParam, controller.delete);
 
 
 export default router;
