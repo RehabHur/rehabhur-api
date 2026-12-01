@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { StudentController } from "../controllers/student.controller.js";
+import { authenticate } from "../lib/authGuard.js";
+import { requireRole } from "../middlewares/auth.js";
 import { schemaValidator, validateIdParam } from "../middlewares/validate.js";
 import {
   createStudentSchema,
@@ -15,6 +17,9 @@ const commissionRepository = new CommissionRepository();
 const service = new StudentService(repository, commissionRepository);
 const controller = new StudentController(service);
 const router = Router();
+
+router.use(authenticate);
+router.use(requireRole("admin", "docente"));
 
 router
   .get("/", controller.findAll)

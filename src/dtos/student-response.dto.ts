@@ -1,4 +1,6 @@
-import type { Commission, Patient, Program } from "../generated/prisma/client.js";
+import type { Commission } from "../generated/prisma/client.js";
+import type { Patient } from "../models/patient.model.js";
+import type { Program } from "../models/program.model.js";
 import type { Student } from "../models/student.model.js";
 
 export type StudentWithRelations = Omit<Student, "commission" | "patients"> & {

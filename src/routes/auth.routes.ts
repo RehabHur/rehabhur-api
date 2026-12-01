@@ -3,6 +3,7 @@ import { Router } from "express";
 import { AuthController } from "../controllers/auth.controller.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { schemaValidator } from "../middlewares/validate.js";
+import { RefreshTokenRepository } from "../repository/refreshToken.repository.js";
 import { UserRepository } from "../repository/users.repository.js";
 import {
     refreshTokenSchema,
@@ -14,7 +15,7 @@ import { UserService } from "../services/user.service.js";
 
 const repository = new UserRepository();
 const userService = new UserService(repository);
-const authService = new AuthService(userService);
+const authService = new AuthService(userService, new RefreshTokenRepository());
 const controller = new AuthController(authService);
 const router = Router();
 

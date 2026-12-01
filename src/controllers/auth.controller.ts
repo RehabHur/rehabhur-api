@@ -40,36 +40,36 @@ export class AuthController {
         this.sendSession(req, res, 200, result);
     };
 
-    refreshToken = (
+    refreshToken = async (
         req: Request<{}, RefreshResponse, RefreshTokenDto>,
         res: Response<RefreshResponse>
-    ): void => {
+    ): Promise<void> => {
         const refreshToken = this.requireRefreshToken(req);
-        const tokens = this.service.refresh(refreshToken);
+        const tokens = await this.service.refresh(refreshToken);
 
         res.cookie(REFRESH_COOKIE_NAME, tokens.refreshToken, refreshCookieOptions);
         res.status(200).json(this.toResponse(req, tokens));
     };
 
-    logout = (
+    logout = async (
         req: Request<{}, void, RefreshTokenDto>,
         res: Response
-    ): void => {
+    ): Promise<void> => {
         const refreshToken = readRefreshToken(req);
 
         if (refreshToken) {
-            this.service.logout(refreshToken);
+            await this.service.logout(refreshToken);
         }
 
         res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions);
         res.status(204).end();
     };
 
-    profile = (
+    profile = async (
         req: Request,
         res: Response<UserResponseDto>
-    ): void => {
-        const user = this.service.getProfile(req.user!.id);
+    ): Promise<void> => {
+        const user = await this.service.getProfile(req.user!.id);
         res.status(200).json(user);
     };
 

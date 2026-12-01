@@ -113,6 +113,6 @@ export class PatientController {
     res: Response,
   ): Promise<void> => {
     const programs = await this.service.findPrograms(Number(req.params.id));
-    res.status(200).json(programs.map(toProgramResponseDto));
+    res.status(200).json(programs.map((program) => toProgramResponseDto(program as never)));
   };
 }

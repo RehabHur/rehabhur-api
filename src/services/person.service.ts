@@ -1,3 +1,5 @@
+import bcrypt from "bcryptjs";
+
 import { PersonRepository } from "../repository/persons.repository.js";
 import type { Person } from "../models/person.model.js";
 import type {
@@ -7,6 +9,8 @@ import type {
 } from "../schemas/person.schema.js";
 import { AppError } from "../utils/AppError.js";
 import { paginate, type PaginatedResponse } from "../utils/pagination.js";
+import { getPrismaClient } from "../lib/prisma.js";
+import { syncProfile } from "../lib/profiles.js";
 
 export class PersonService {
   constructor(private readonly repository: PersonRepository) {}
@@ -41,7 +45,7 @@ export class PersonService {
     const existingByEmail = await this.repository.findByEmail(data.email);
     if (existingByEmail) {
       throw new AppError(
-        400,
+        409,
         "DUPLICATE_EMAIL",
         "Ya existe una persona registrada con este correo electrónico",
       );
@@ -50,13 +54,31 @@ export class PersonService {
     const existingByDni = await this.repository.findByDni(data.dni);
     if (existingByDni) {
       throw new AppError(
-        400,
+        409,
         "DUPLICATE_DNI",
         "Ya existe una persona registrada con este DNI",
       );
     }
 
-    return this.repository.create(data);
+    const passwordHash = data.password
+      ? await bcrypt.hash(data.password, 10)
+      : null;
+
+    return getPrismaClient().$transaction(async (tx) => {
+      const person = await tx.person.create({
+        data: {
+          firstName: data.firstName,
+          lastName: data.lastName,
+          dni: data.dni,
+          email: data.email,
+          nationality: data.nationality,
+          role: data.role,
+          passwordHash,
+        },
+      });
+      await syncProfile(tx, person);
+      return person;
+    });
   }
 
   async update(id: number, data: UpdatePersonDto): Promise<Person> {
@@ -66,7 +88,7 @@ export class PersonService {
       const existingByEmail = await this.repository.findByEmail(data.email);
       if (existingByEmail && existingByEmail.id !== id) {
         throw new AppError(
-          400,
+          409,
           "DUPLICATE_EMAIL",
           "Ya existe otra persona registrada con este correo electrónico",
         );
@@ -77,14 +99,29 @@ export class PersonService {
       const existingByDni = await this.repository.findByDni(data.dni);
       if (existingByDni && existingByDni.id !== id) {
         throw new AppError(
-          400,
+          409,
           "DUPLICATE_DNI",
           "Ya existe otra persona registrada con este DNI",
         );
       }
     }
 
-    return this.repository.update(id, data);
+    const { password, ...personData } = data;
+    const passwordHash = password
+      ? await bcrypt.hash(password, 10)
+      : undefined;
+
+    return getPrismaClient().$transaction(async (tx) => {
+      const person = await tx.person.update({
+        where: { id },
+        data: {
+          ...personData,
+          ...(passwordHash ? { passwordHash } : {}),
+        },
+      });
+      await syncProfile(tx, person);
+      return person;
+    });
   }
 
   async delete(id: number): Promise<void> {

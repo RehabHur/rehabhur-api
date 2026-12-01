@@ -11,19 +11,26 @@ import { toUserResponseDto, type UserResponseDto } from "../dtos/user-response.d
 import type {
     AuthResult,
     RefreshTokenPayload,
-    StoredRefreshToken,
     TokenPair,
 } from "../models/auth.model.js";
 import type { User } from "../models/user.model.js";
+import { RefreshTokenRepository } from "../repository/refreshToken.repository.js";
 import type { SigninDto, SignupDto } from "../schemas/auth.schema.js";
 import { AppError } from "../utils/AppError.js";
 import { UserService } from "./user.service.js";
 
-export class AuthService {
-    // Al ser en memoria, los refresh tokens se pierden al reiniciar el proceso.
-    private readonly refreshTokens = new Map<string, StoredRefreshToken>();
+const invalidRefresh = () =>
+    new AppError(
+        401,
+        "INVALID_REFRESH_TOKEN",
+        "El refresh token no es válido o expiró"
+    );
 
-    constructor(private readonly users: UserService) { }
+export class AuthService {
+    constructor(
+        private readonly users: UserService,
+        private readonly refreshTokens: RefreshTokenRepository,
+    ) { }
 
     async signup(data: SignupDto): Promise<AuthResult> {
         // El registro público siempre crea pacientes.
@@ -36,56 +43,72 @@ export class AuthService {
         return this.issueSession(toUserResponseDto(user));
     }
 
-    refresh(refreshToken: string): TokenPair {
+    async refresh(refreshToken: string): Promise<TokenPair> {
         const payload = this.verifyRefreshToken(refreshToken);
-        const stored = this.refreshTokens.get(payload.jti);
+        const stored = await this.refreshTokens.findById(payload.jti);
 
-        if (!stored || stored.userId !== Number(payload.sub) || stored.expiresAt <= Date.now()) {
-            throw new AppError(
-                401,
-                "INVALID_REFRESH_TOKEN",
-                "El refresh token no es válido o expiró"
-            );
+        if (
+            !stored ||
+            stored.personId !== Number(payload.sub) ||
+            stored.revokedAt !== null ||
+            stored.expiresAt.getTime() <= Date.now()
+        ) {
+            throw invalidRefresh();
         }
-
-        // Rotación: el token usado deja de ser válido.
-        this.refreshTokens.delete(payload.jti);
 
         let user: UserResponseDto;
         try {
-            user = this.users.findById(Number(payload.sub));
+            user = await this.users.findById(Number(payload.sub));
         } catch {
-            throw new AppError(
-                401,
-                "INVALID_REFRESH_TOKEN",
-                "El refresh token no es válido o expiró"
-            );
+            throw invalidRefresh();
         }
+
+        // Rotación: el token usado se revoca y apunta al nuevo jti.
+        const next = this.signRefreshToken(user);
+        const rotated = await this.refreshTokens.rotate(payload.jti, next.jti);
+        if (!rotated) {
+            // Reutilización de un token ya rotado: revocamos toda la sesión.
+            await this.refreshTokens.revokeAllForPerson(user.id);
+            throw invalidRefresh();
+        }
+
+        await this.refreshTokens.create({
+            id: next.jti,
+            personId: user.id,
+            expiresAt: next.expiresAt,
+        });
 
         return {
             accessToken: this.signAccessToken(user),
-            refreshToken: this.signRefreshToken(user),
+            refreshToken: next.token,
         };
     }
 
-    logout(refreshToken: string): void {
+    async logout(refreshToken: string): Promise<void> {
         try {
             const payload = this.verifyRefreshToken(refreshToken);
-            this.refreshTokens.delete(payload.jti);
+            await this.refreshTokens.revoke(payload.jti);
         } catch {
             // Un token inválido o expirado ya no permite iniciar sesión.
         }
     }
 
-    getProfile(userId: number): UserResponseDto {
+    async getProfile(userId: number): Promise<UserResponseDto> {
         return this.users.findById(userId);
     }
 
-    private issueSession(user: UserResponseDto): AuthResult {
+    private async issueSession(user: UserResponseDto): Promise<AuthResult> {
+        const refresh = this.signRefreshToken(user);
+        await this.refreshTokens.create({
+            id: refresh.jti,
+            personId: user.id,
+            expiresAt: refresh.expiresAt,
+        });
+
         return {
             user,
             accessToken: this.signAccessToken(user),
-            refreshToken: this.signRefreshToken(user),
+            refreshToken: refresh.token,
         };
     }
 
@@ -97,7 +120,11 @@ export class AuthService {
         );
     }
 
-    private signRefreshToken(user: UserResponseDto): string {
+    private signRefreshToken(user: UserResponseDto): {
+        token: string;
+        jti: string;
+        expiresAt: Date;
+    } {
         const jti = randomUUID();
         const token = jwt.sign(
             { type: "refresh" },
@@ -109,13 +136,7 @@ export class AuthService {
             }
         );
 
-        this.removeExpiredTokens();
-        this.refreshTokens.set(jti, {
-            userId: user.id,
-            expiresAt: Date.now() + REFRESH_TOKEN_TTL_MS,
-        });
-
-        return token;
+        return { token, jti, expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS) };
     }
 
     private verifyRefreshToken(token: string): RefreshTokenPayload {
@@ -124,30 +145,13 @@ export class AuthService {
         try {
             payload = jwt.verify(token, JWT_SECRET) as RefreshTokenPayload;
         } catch {
-            throw new AppError(
-                401,
-                "INVALID_REFRESH_TOKEN",
-                "El refresh token no es válido o expiró"
-            );
+            throw invalidRefresh();
         }
 
         if (payload.type !== "refresh" || !payload.sub || !payload.jti) {
-            throw new AppError(
-                401,
-                "INVALID_REFRESH_TOKEN",
-                "El refresh token no es válido o expiró"
-            );
+            throw invalidRefresh();
         }
 
         return payload;
-    }
-
-    private removeExpiredTokens(): void {
-        const now = Date.now();
-        for (const [jti, token] of this.refreshTokens) {
-            if (token.expiresAt <= now) {
-                this.refreshTokens.delete(jti);
-            }
-        }
     }
 }

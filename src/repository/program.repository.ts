@@ -1,109 +1,176 @@
-import { Program } from "../models/program.model.js";
+import type { Prisma } from "../generated/prisma/client.js";
 import { getPrismaClient } from "../lib/prisma.js";
-import {
-  CreateProgramDto,
-  UpdateProgramDto,
-  UpdateProgramStatusDto,
-} from "../schemas/program.schema.js";
+import type { CreateProgramDto, ListProgramsQuery, UpdateProgramDto } from "../schemas/program.schema.js";
+
+const programInclude = {
+  createdBy: true,
+  student: true,
+  exercises: {
+    orderBy: { order: "asc" },
+    include: { exercise: true },
+  },
+  assignments: {
+    include: { patient: true },
+    orderBy: { assignedAt: "asc" },
+  },
+} satisfies Prisma.ProgramInclude;
+
+export type ProgramRecord = Prisma.ProgramGetPayload<{ include: typeof programInclude }>;
 
 export class ProgramRepository {
-  async findAll(): Promise<Program[]> {
+  async findAll(query: ListProgramsQuery): Promise<ProgramRecord[]> {
     return getPrismaClient().program.findMany({
-      include: {
-        patient: { select: { id: true, name: true, last_name: true } },
-        student: { select: { id: true, name: true, last_name: true } },
-        exercises: false,
+      where: {
+        ...(query.status && { status: query.status }),
+        ...(query.studentId && { studentId: query.studentId }),
+        ...(query.createdById && { createdById: query.createdById }),
+        ...(query.patientId && {
+          assignments: { some: { patientId: query.patientId } },
+        }),
+        ...(query.search && {
+          name: { contains: query.search, mode: "insensitive" },
+        }),
       },
+      include: programInclude,
+      orderBy: { createdAt: "desc" },
     });
   }
 
-  async findById(id: number): Promise<Program | null> {
+  async findById(id: number): Promise<ProgramRecord | null> {
     return getPrismaClient().program.findUnique({
       where: { id },
-      include: {
-        patient: { select: { id: true, name: true, last_name: true } },
-        student: { select: { id: true, name: true, last_name: true } },
-        exercises: true,
-      },
+      include: programInclude,
     });
   }
 
-  async create(data: CreateProgramDto): Promise<Program> {
-    const { studentId, patientId, exerciseIds, status, ...programData } = data;
-
+  async create(
+    data: CreateProgramDto,
+    createdById: number,
+    studentId: number | null,
+  ): Promise<ProgramRecord> {
     return getPrismaClient().program.create({
       data: {
-        ...programData,
-        ...(status && { status }),
-        student: { connect: { id: studentId } },
-        patient: { connect: { id: patientId } },
+        name: data.name,
+        difficulty: data.difficulty,
+        ...(data.date && { date: data.date }),
+        createdById,
+        studentId,
         exercises: {
-          connect: exerciseIds.map((id) => ({ id })),
+          create: data.exercises.map((exercise, index) => ({
+            exerciseId: exercise.exerciseId,
+            series: exercise.series,
+            repetitions: exercise.repetitions,
+            order: exercise.order ?? index,
+          })),
         },
       },
-      include: {
-        patient: { select: { id: true, name: true, last_name: true } },
-        student: { select: { id: true, name: true, last_name: true } },
-        exercises: true,
-      },
+      include: programInclude,
     });
   }
 
-  async delete(id: number): Promise<Program> {
-    return getPrismaClient().program.delete({ where: { id } });
-  }
-
-  async update(id: number, data: UpdateProgramDto): Promise<Program> {
-    const { exerciseIds, ...programData } = data;
-
+  async update(id: number, data: UpdateProgramDto): Promise<ProgramRecord> {
     return getPrismaClient().program.update({
       where: { id },
       data: {
-        ...programData,
-        ...(exerciseIds && {
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.difficulty !== undefined && { difficulty: data.difficulty }),
+        ...(data.date !== undefined && { date: data.date }),
+        ...(data.exercises && {
           exercises: {
-            set: exerciseIds.map((id) => ({ id })),
+            deleteMany: {},
+            create: data.exercises.map((exercise, index) => ({
+              exerciseId: exercise.exerciseId,
+              series: exercise.series,
+              repetitions: exercise.repetitions,
+              order: exercise.order ?? index,
+            })),
           },
         }),
       },
-      include: {
-        patient: { select: { id: true, name: true, last_name: true } },
-        student: { select: { id: true, name: true, last_name: true } },
-        exercises: true,
-      },
+      include: programInclude,
     });
   }
 
   async updateStatus(
     id: number,
-    status: "APPROVED" | "REJECTED",
-  ): Promise<Program> {
+    status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED",
+  ): Promise<ProgramRecord> {
     return getPrismaClient().program.update({
       where: { id },
       data: { status },
-      include: {
-        patient: { select: { id: true, name: true, last_name: true } },
-        student: { select: { id: true, name: true, last_name: true } },
-        exercises: true,
-      },
+      include: programInclude,
     });
   }
 
-  async isTeacherInStudentCommission(
-    teacherId: number,
-    studentId: number,
-  ): Promise<boolean> {
+  async delete(id: number): Promise<void> {
+    await getPrismaClient().program.delete({ where: { id } });
+  }
+
+  async assignPatient(programId: number, patientId: number): Promise<ProgramRecord> {
+    await getPrismaClient().programAssignment.upsert({
+      where: { programId_patientId: { programId, patientId } },
+      create: { programId, patientId },
+      update: {},
+    });
+    return this.findByIdOrThrow(programId);
+  }
+
+  async unassignPatient(programId: number, patientId: number): Promise<ProgramRecord> {
+    await getPrismaClient().programAssignment.deleteMany({
+      where: { programId, patientId },
+    });
+    return this.findByIdOrThrow(programId);
+  }
+
+  async patientExists(patientId: number): Promise<boolean> {
+    const count = await getPrismaClient().patient.count({ where: { id: patientId } });
+    return count > 0;
+  }
+
+  async findStudentCommissionId(studentId: number): Promise<number | null> {
     const student = await getPrismaClient().student.findUnique({
       where: { id: studentId },
-      include: {
-        commission: {
-          include: { teachers: true },
-        },
-      },
+      select: { commissionId: true },
     });
+    return student?.commissionId ?? null;
+  }
 
-    if (!student || !student.commission) return false;
+  async isTeacherInCommission(teacherId: number, commissionId: number): Promise<boolean> {
+    const count = await getPrismaClient().commission.count({
+      where: { id: commissionId, teachers: { some: { id: teacherId } } },
+    });
+    return count > 0;
+  }
 
-    return student.commission.teachers.some((t) => t.id === teacherId);
+  async findTeacherIdByPersonId(personId: number): Promise<number | null> {
+    const teacher = await getPrismaClient().teacher.findUnique({
+      where: { personId },
+      select: { id: true },
+    });
+    return teacher?.id ?? null;
+  }
+
+  async findStudentIdByPersonId(personId: number): Promise<number | null> {
+    const student = await getPrismaClient().student.findUnique({
+      where: { personId },
+      select: { id: true },
+    });
+    return student?.id ?? null;
+  }
+
+  async findPatientIdByPersonId(personId: number): Promise<number | null> {
+    const patient = await getPrismaClient().patient.findUnique({
+      where: { personId },
+      select: { id: true },
+    });
+    return patient?.id ?? null;
+  }
+
+  private async findByIdOrThrow(id: number): Promise<ProgramRecord> {
+    const program = await this.findById(id);
+    if (!program) {
+      throw new Error(`No se encontró el programa ${id}`);
+    }
+    return program;
   }
 }

@@ -1,12 +1,4 @@
-import type { ProgramStatus } from "../generated/prisma/client.js";
+import type { Program as PrismaProgram } from "../generated/prisma/client.js";
 
-export interface Program {
-  id: number;
-  name: string;
-  status: ProgramStatus;
-  createdAt: Date;
-  updatedAt: Date;
-  studentId: number;
-  patientId: number;
-  exercises?: any[];
-}
+// Tipo base del programa tal como vive en la base de datos.
+export type Program = PrismaProgram;

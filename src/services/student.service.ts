@@ -32,7 +32,11 @@ export class StudentService {
       )
       : students;
 
-    return paginate(matchesSearch, query);
+    const filtered = query.commissionId
+      ? matchesSearch.filter((student) => student.commissionId === query.commissionId)
+      : matchesSearch;
+
+    return paginate(filtered, query);
   }
 
   async findById(id: number): Promise<Student> {

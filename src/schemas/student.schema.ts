@@ -31,6 +31,7 @@ export const updateStudentSchema = createStudentSchema
 
 export const listStudentsQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().optional(),
+  commissionId: z.coerce.number().int().positive().optional(),
 });
 
 export type AssignPatientsToStudentDto = z.infer<

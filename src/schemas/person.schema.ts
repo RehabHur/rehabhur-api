@@ -2,6 +2,12 @@ import { z } from "zod";
 import { personRoles } from "../models/person.model.js";
 import { paginationQuerySchema } from "./pagination.schema.js";
 
+const passwordField = z
+    .string()
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .regex(/[A-Za-z]/, "La contraseña debe incluir al menos una letra")
+    .regex(/\d/, "La contraseña debe incluir al menos un número");
+
 export const createPersonSchema = z.object({
     firstName: z.string().trim().min(1, "El nombre es obligatorio"),
     lastName: z.string().trim().min(1, "El apellido es obligatorio"),
@@ -9,9 +15,10 @@ export const createPersonSchema = z.object({
         .string()
         .trim()
         .regex(/^\d{7,8}$/, "El DNI debe contener entre 7 y 8 dígitos"),
-    email: z.string().trim().email("El correo electrónico no es válido"),
-    nationality: z.string().trim().min(1, "La nacionalidad es obligatoria"),
+    email: z.string().trim().toLowerCase().email("El correo electrónico no es válido"),
+    nationality: z.string().trim().min(1, "La nacionalidad es obligatoria").default("Argentina"),
     role: z.enum(personRoles),
+    password: passwordField.optional(),
 });
 
 export const updatePersonSchema = createPersonSchema

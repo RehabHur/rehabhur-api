@@ -1,93 +1,82 @@
-import { ProgramRepository } from "../repository/program.repository.js";
-import { StudentRepository } from "../repository/stuents.repository.js";
-import { ExerciseRepository } from "../repository/exercises.repository.js";
-import { Program } from "../models/program.model.js";
-import {
+import type { ExerciseRepository } from "../repository/exercises.repository.js";
+import type { ProgramRepository, ProgramRecord } from "../repository/program.repository.js";
+import type { Role } from "../models/role.model.js";
+import type {
   CreateProgramDto,
   ListProgramsQuery,
+  ProgramExerciseInput,
   UpdateProgramDto,
-  UpdateProgramStatusDto,
 } from "../schemas/program.schema.js";
 import { AppError } from "../utils/AppError.js";
 import { paginate, type PaginatedResponse } from "../utils/pagination.js";
 
+export interface ProgramActor {
+  id: number;
+  role: Role;
+}
+
 export class ProgramService {
   constructor(
     private readonly repository: ProgramRepository,
-    private readonly studentRepository: StudentRepository,
     private readonly exerciseRepository: ExerciseRepository,
   ) {}
 
   async findAll(
     query: ListProgramsQuery = { page: 1, limit: 10 },
-  ): Promise<PaginatedResponse<Program>> {
-    const programs = await this.repository.findAll();
+    actor: ProgramActor,
+  ): Promise<PaginatedResponse<ProgramRecord>> {
+    const scoped: ListProgramsQuery = { ...query }
 
-    let filtered = programs;
-    if (query.search) {
-      const search = query.search.toLowerCase();
-      filtered = filtered.filter((p) => p.name.toLowerCase().includes(search));
-    }
-    if (query.status) {
-      filtered = filtered.filter((p) => p.status === query.status);
-    }
-    if (query.studentId) {
-      filtered = filtered.filter((p) => p.studentId === query.studentId);
-    }
-    if (query.patientId) {
-      filtered = filtered.filter((p) => p.patientId === query.patientId);
+    if (actor.role === "estudiante") {
+      const studentId = await this.repository.findStudentIdByPersonId(actor.id);
+      if (!studentId) {
+        return paginate([], query);
+      }
+      scoped.studentId = studentId;
     }
 
-    return paginate(filtered, query);
+    if (actor.role === "paciente") {
+      const patientId = await this.repository.findPatientIdByPersonId(actor.id);
+      if (!patientId) {
+        return paginate([], query);
+      }
+      scoped.patientId = patientId;
+      scoped.status = "APPROVED";
+    }
+
+    const programs = await this.repository.findAll(scoped);
+    return paginate(programs, query);
   }
 
-  async findById(id: number): Promise<Program> {
-    const program = await this.repository.findById(id);
-    if (!program) {
-      throw new AppError(
-        404,
-        "PROGRAM_NOT_FOUND",
-        "No se encontró el programa",
-      );
-    }
-    return program;
+  async findById(id: number): Promise<ProgramRecord> {
+    return this.findOrThrow(id);
   }
 
-  async create(data: CreateProgramDto): Promise<Program> {
-    const student = await this.studentRepository.findById(data.studentId);
-    if (!student) {
-      throw new AppError(
-        404,
-        "STUDENT_NOT_FOUND",
-        "No se encontró el estudiante",
-      );
-    }
+  async create(data: CreateProgramDto, actor: ProgramActor): Promise<ProgramRecord> {
+    let studentId = data.studentId ?? null;
 
-    const patientIds = student.patients?.map((p) => p.id) || [];
-    if (!patientIds.includes(data.patientId)) {
-      throw new AppError(
-        403,
-        "PATIENT_NOT_ASSOCIATED",
-        "El paciente no está asociado a este estudiante",
-      );
-    }
-
-    for (const exerciseId of data.exerciseIds) {
-      const exercise = await this.exerciseRepository.findById(exerciseId);
-      if (!exercise) {
+    if (actor.role === "estudiante") {
+      studentId = await this.repository.findStudentIdByPersonId(actor.id);
+      if (!studentId) {
         throw new AppError(
-          404,
-          "EXERCISE_NOT_FOUND",
-          `No se encontró el ejercicio con id ${exerciseId}`,
+          403,
+          "STUDENT_PROFILE_NOT_FOUND",
+          "El usuario no tiene un perfil de estudiante asociado",
         );
       }
     }
 
-    return this.repository.create(data);
+    await this.validateExercises(data.exercises);
+
+    return this.repository.create(data, actor.id, studentId);
   }
 
-  async update(id: number, data: UpdateProgramDto): Promise<Program> {
-    const current = await this.findById(id);
+  async update(
+    id: number,
+    data: UpdateProgramDto,
+    actor: ProgramActor,
+  ): Promise<ProgramRecord> {
+    const current = await this.findOrThrow(id);
 
     if (current.status !== "DRAFT" && current.status !== "REJECTED") {
       throw new AppError(
@@ -97,17 +86,10 @@ export class ProgramService {
       );
     }
 
-    if (data.exerciseIds) {
-      for (const exerciseId of data.exerciseIds) {
-        const exercise = await this.exerciseRepository.findById(exerciseId);
-        if (!exercise) {
-          throw new AppError(
-            404,
-            "EXERCISE_NOT_FOUND",
-            `No se encontró el ejercicio con id ${exerciseId}`,
-          );
-        }
-      }
+    this.assertOwnerOrStaff(current, actor);
+
+    if (data.exercises) {
+      await this.validateExercises(data.exercises);
     }
 
     return this.repository.update(id, data);
@@ -115,40 +97,122 @@ export class ProgramService {
 
   async updateStatus(
     id: number,
-    data: UpdateProgramStatusDto,
-  ): Promise<Program> {
-    const current = await this.findById(id);
+    status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED",
+    actor: ProgramActor,
+  ): Promise<ProgramRecord> {
+    const current = await this.findOrThrow(id);
+    const isAdmin = actor.role === "admin";
+    const isTeacher = actor.role === "docente";
 
-    if (current.status !== "PENDING") {
-      throw new AppError(
-        400,
-        "INVALID_STATUS",
-        "Solo se pueden evaluar programas pendientes",
-      );
+    if (status === "PENDING") {
+      if (!(isAdmin || isTeacher || current.createdById === actor.id)) {
+        throw new AppError(403, "FORBIDDEN", "No podés enviar este programa a revisión");
+      }
+      if (current.status !== "DRAFT" && current.status !== "REJECTED") {
+        throw new AppError(400, "INVALID_STATUS", "Solo se envían a revisión borradores o rechazados");
+      }
+      return this.repository.updateStatus(id, status);
     }
 
-    const isAuthorized = await this.repository.isTeacherInStudentCommission(
-      data.teacherId,
-      current.studentId,
-    );
-    if (!isAuthorized) {
-      throw new AppError(
-        403,
-        "FORBIDDEN",
-        "El docente no pertenece a la comisión del estudiante",
-      );
+    if (status === "APPROVED" || status === "REJECTED") {
+      if (!(isAdmin || isTeacher)) {
+        throw new AppError(403, "FORBIDDEN", "Solo docentes o administradores evalúan programas");
+      }
+      if (current.status !== "PENDING") {
+        throw new AppError(400, "INVALID_STATUS", "Solo se evalúan programas pendientes");
+      }
+
+      if (isTeacher && !isAdmin) {
+        const teacherId = await this.repository.findTeacherIdByPersonId(actor.id);
+        if (teacherId && current.studentId) {
+          const commissionId = await this.repository.findStudentCommissionId(current.studentId);
+          if (commissionId) {
+            const belongs = await this.repository.isTeacherInCommission(teacherId, commissionId);
+            if (!belongs) {
+              throw new AppError(
+                403,
+                "FORBIDDEN",
+                "El docente no pertenece a la comisión del estudiante",
+              );
+            }
+          }
+        }
+      }
+
+      return this.repository.updateStatus(id, status);
     }
 
-    return this.repository.updateStatus(id, data.status);
+    // status === "DRAFT"
+    if (!(isAdmin || current.createdById === actor.id)) {
+      throw new AppError(403, "FORBIDDEN", "No podés devolver este programa a borrador");
+    }
+    return this.repository.updateStatus(id, status);
   }
 
-  async delete(id: number): Promise<void> {
-    const program = await this.findById(id);
+  async assignPatient(
+    id: number,
+    patientId: number,
+    actor: ProgramActor,
+  ): Promise<ProgramRecord> {
+    const current = await this.findOrThrow(id);
+    this.assertOwnerOrStaff(current, actor);
 
-    if (!program) {
-      throw new AppError(403, "FORBIDDEN", "Docente no encontrado");
+    if (current.status === "APPROVED") {
+      throw new AppError(
+        400,
+        "PROGRAM_NOT_EDITABLE",
+        "No se pueden modificar asignaciones de un programa aprobado",
+      );
     }
 
+    if (!(await this.repository.patientExists(patientId))) {
+      throw new AppError(404, "PATIENT_NOT_FOUND", "No se encontró el paciente");
+    }
+
+    return this.repository.assignPatient(id, patientId);
+  }
+
+  async unassignPatient(
+    id: number,
+    patientId: number,
+    actor: ProgramActor,
+  ): Promise<ProgramRecord> {
+    const current = await this.findOrThrow(id);
+    this.assertOwnerOrStaff(current, actor);
+    return this.repository.unassignPatient(id, patientId);
+  }
+
+  async delete(id: number, actor: ProgramActor): Promise<void> {
+    const current = await this.findOrThrow(id);
+    this.assertOwnerOrStaff(current, actor);
     await this.repository.delete(id);
+  }
+
+  private assertOwnerOrStaff(program: ProgramRecord, actor: ProgramActor): void {
+    if (actor.role === "admin" || actor.role === "docente") return;
+    if (program.createdById !== actor.id) {
+      throw new AppError(403, "FORBIDDEN", "No podés modificar este programa");
+    }
+  }
+
+  private async validateExercises(exercises: ProgramExerciseInput[]): Promise<void> {
+    for (const item of exercises) {
+      const exercise = await this.exerciseRepository.findById(item.exerciseId);
+      if (!exercise) {
+        throw new AppError(
+          404,
+          "EXERCISE_NOT_FOUND",
+          `No se encontró el ejercicio con id ${item.exerciseId}`,
+        );
+      }
+    }
+  }
+
+  private async findOrThrow(id: number): Promise<ProgramRecord> {
+    const program = await this.repository.findById(id);
+    if (!program) {
+      throw new AppError(404, "PROGRAM_NOT_FOUND", "No se encontró el programa");
+    }
+    return program;
   }
 }

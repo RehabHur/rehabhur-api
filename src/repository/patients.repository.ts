@@ -177,14 +177,15 @@ export class PatientRepository {
   async findProgramsByPatient(patientId: number): Promise<Program[]> {
     return getPrismaClient().program.findMany({
       where: {
-        patientId: patientId,
         status: "APPROVED",
+        assignments: { some: { patientId } },
       },
       include: {
-        patient: { select: { id: true, name: true, last_name: true } },
-        student: { select: { id: true, name: true, last_name: true } },
-        exercises: true,
+        createdBy: true,
+        student: true,
+        assignments: { include: { patient: true } },
+        exercises: { include: { exercise: true }, orderBy: { order: "asc" } },
       },
-    });
+    }) as unknown as Promise<Program[]>;
   }
 }

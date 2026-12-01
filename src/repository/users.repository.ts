@@ -1,34 +1,72 @@
-import { users } from "../mocks/user.mock.js";
+import { getPrismaClient } from "../lib/prisma.js";
 import type { CreateUserData, User } from "../models/user.model.js";
+import type { Role } from "../models/role.model.js";
+
+const toUser = (person: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    dni: string;
+    email: string;
+    role: Role;
+    passwordHash: string | null;
+}): User => ({
+    id: person.id,
+    firstName: person.firstName,
+    lastName: person.lastName,
+    dni: person.dni,
+    email: person.email,
+    passwordHash: person.passwordHash ?? "",
+    role: person.role,
+});
 
 export class UserRepository {
-    findAll(): User[] {
-        return users.map((user) => ({ ...user }));
+    async findAll(): Promise<User[]> {
+        const persons = await getPrismaClient().person.findMany({
+            orderBy: { id: "asc" },
+        });
+        return persons.map(toUser);
     }
 
-    findById(id: number): User | undefined {
-        const user = users.find((item) => item.id === id);
-        return user ? { ...user } : undefined;
+    async findById(id: number): Promise<User | undefined> {
+        const person = await getPrismaClient().person.findUnique({ where: { id } });
+        return person ? toUser(person) : undefined;
     }
 
-    findByEmail(email: string): User | undefined {
+    async findByEmail(email: string): Promise<User | undefined> {
         const normalized = email.trim().toLowerCase();
-        const user = users.find((item) => item.email === normalized);
-        return user ? { ...user } : undefined;
+        const person = await getPrismaClient().person.findUnique({
+            where: { email: normalized },
+        });
+        return person ? toUser(person) : undefined;
     }
 
-    findByDni(dni: string): User | undefined {
-        const user = users.find((item) => item.dni === dni);
-        return user ? { ...user } : undefined;
+    async findByDni(dni: string): Promise<User | undefined> {
+        const person = await getPrismaClient().person.findUnique({
+            where: { dni: dni.trim() },
+        });
+        return person ? toUser(person) : undefined;
     }
 
-    create(data: CreateUserData): User {
-        const id = users.length
-            ? Math.max(...users.map((user) => user.id)) + 1
-            : 1;
+    async create(data: CreateUserData): Promise<User> {
+        const person = await getPrismaClient().person.create({
+            data: {
+                firstName: data.firstName,
+                lastName: data.lastName,
+                dni: data.dni,
+                email: data.email.trim().toLowerCase(),
+                nationality: data.nationality ?? "Argentina",
+                role: data.role,
+                passwordHash: data.passwordHash,
+            },
+        });
+        return toUser(person);
+    }
 
-        const user: User = { id, ...data };
-        users.push(user);
-        return { ...user };
+    async updatePassword(id: number, passwordHash: string): Promise<void> {
+        await getPrismaClient().person.update({
+            where: { id },
+            data: { passwordHash },
+        });
     }
 }

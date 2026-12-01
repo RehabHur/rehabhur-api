@@ -1,201 +1,106 @@
-# rehabhur-api
+# RehabHur
 
-API REST de rehabilitación construida con Express 5, TypeScript y Zod.
+Sistema de telerehabilitación con dos aplicaciones:
 
-## Desarrollo
+- `rehabhur/`: frontend React + Vite + TypeScript.
+- `rehabhur-api/`: API REST Express 5 + Prisma 7 + PostgreSQL.
 
-```sh
-npm install
+## Requisitos
+
+- Node.js 20 o superior.
+- PostgreSQL 14 o superior.
+- npm.
+
+## Puesta en marcha local
+
+### 1. Base de datos
+
+Crear la base (por ejemplo `rehabhur_dev`) y configurar `rehabhur-api/.env` a partir de `.env.example`.
+
+```sql
+CREATE DATABASE rehabhur_dev;
+```
+
+### 2. API
+
+```powershell
+cd rehabhur-api
+npm ci
+# completar .env con DATABASE_URL, JWT_SECRET y CORS_ORIGIN
+npm run db:migrate
+npm run db:seed        # datos de demostración (borra y recrea)
 npm run dev
 ```
 
-Copiar `.env.example` a `.env`. Las variables opcionales están vacías y usan
-los valores predeterminados del proyecto; `JWT_SECRET` debe configurarse con
-una clave Base64 de 32 bytes para iniciar la API. El servidor escucha en
-`http://localhost:3000` (configurable con `PORT`).
+La API queda en `http://localhost:3000` y el health check en `/health`.
 
-Verificación:
+Usuarios de demostración del seed (contraseña `Password123`):
 
-```sh
-npm test
+| Rol | Email |
+| --- | --- |
+| Admin | admin@rehabhur.com |
+| Docente | docente@rehabhur.com |
+| Estudiante | estudiante@rehabhur.com |
+| Paciente | paciente@rehabhur.com |
+
+### 3. Frontend
+
+```powershell
+cd rehabhur
+npm ci
+# .env: VITE_API_URL=http://localhost:3000/api/v1
+npm run dev
+```
+
+El frontend queda en `http://localhost:5173`.
+
+## Roles y permisos
+
+- **admin**: gestiona personas, comisiones, ejercicios y programas.
+- **docente**: evalúa programas y consulta comisiones/personas.
+- **estudiante**: crea programas para sus pacientes y los envía a revisión.
+- **paciente**: solo ve los programas aprobados que tiene asignados.
+
+Los programas pasan por los estados `DRAFT → PENDING → APPROVED/REJECTED`.
+
+## Scripts útiles
+
+```powershell
+# API
 npm run typecheck
 npm run build
+npm test
+npm run db:migrate
+npm run db:seed
+npm run db:bootstrap   # no destructivo: crea admin/ejercicios/comisiones si faltan
+
+# Frontend
+npm run typecheck
+npm run build
+npm run lint
 ```
 
-## Variables de entorno
+## Despliegue
 
-Copiar `.env.example` a `.env`. Las variables disponibles son:
+El repositorio incluye `render.yaml` (API + PostgreSQL) y `rehabhur/vercel.json` (frontend).
 
-- `JWT_SECRET`: clave Base64 de 32 bytes (256 bits).
-- `JWT_ACCESS_TTL`: duración del access token (por defecto `15m`).
-- `JWT_REFRESH_TTL`: duración del refresh token (por defecto `7d`).
-- `PORT`: puerto HTTP (por defecto `3000`).
-- `REFRESH_COOKIE_NAME` y `REFRESH_COOKIE_PATH`: nombre y ruta de la cookie.
-- `COOKIE_SAME_SITE`, `COOKIE_SECURE` y `COOKIE_DOMAIN`: atributos de cookie.
-- `CORS_ORIGIN`: orígenes permitidos, separados por coma.
-- `IMAGE_TAG`: etiqueta de imagen Docker (por defecto `latest`).
-- `DATABASE_URL`: URL de conexión PostgreSQL (opcional si se configuran las
-  variables `PG*`).
-- `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` y `PGSSLMODE`:
-  parámetros de conexión alternativos para PostgreSQL. Usa `PGSSLMODE=require`
-  si el proveedor exige TLS.
-- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` y `POSTGRES_PORT`:
-  configuración de la base de datos del servicio Docker Compose. Completa estos
-  valores en `.env`; el puerto publicado se limita a `127.0.0.1`.
+### API en Render
 
-Antes de iniciar la API, aplicar las migraciones con `npm run db:migrate`.
-Durante `npm install` se genera el cliente Prisma automáticamente.
+1. Crear el Blueprint desde `render.yaml`.
+2. Completar `CORS_ORIGIN` con la URL del frontend de Vercel.
+3. El build aplica migraciones automáticamente (`prisma migrate deploy`).
+4. Para crear el primer administrador en una base nueva, ejecutar una vez en la Shell de Render:
 
-## Rutas
-
-- `GET /health`
-- `GET /api/v1/teachers`, `GET /api/v1/teachers/:id`
-- `POST /api/v1/teachers`, `PATCH /api/v1/teachers/:id`, `DELETE /api/v1/teachers/:id`
-- `GET /api/v1/patients`, `GET /api/v1/patients/:id`
-- `PATCH /api/v1/patients/:id`, `DELETE /api/v1/patients/:id`
-- `GET /api/v1/persons`, `GET /api/v1/persons/:id`
-- `POST /api/v1/persons`, `PATCH /api/v1/persons/:id`, `DELETE /api/v1/persons/:id`
-- `GET /api/v1/exercises`, `GET /api/v1/exercises/:id`
-- `POST /api/v1/exercises`, `PATCH /api/v1/exercises/:id`, `DELETE /api/v1/exercises/:id`
-- `GET /api/v1/options/body-regions` (también `motion-types` y `materials`)
-- `POST /api/v1/auth/signup`, `POST /api/v1/auth/signin`
-- `POST /api/v1/auth/refresh-token`, `POST /api/v1/auth/logout`
-- `GET /api/v1/auth/profile`
-- `GET /api/v1/users`, `POST /api/v1/users` (solo administradores)
-
-Docentes, pacientes, personas y ejercicios se almacenan en PostgreSQL. Las
-cuentas de usuario y los refresh tokens todavía se mantienen en memoria.
-
-## Paginación
-
-## Autenticación y autorización
-
-La API usa JWT. `POST /signup` y `POST /signin` devuelven:
-
-```json
-{
-  "user": {
-    "id": 1,
-    "firstName": "Usuario",
-    "lastName": "Administrador",
-    "dni": "30111222",
-    "email": "admin@rehabhur.com",
-    "role": "admin"
-  },
-  "accessToken": "...",
-  "refreshToken": "..."
-}
+```bash
+npm run db:bootstrap
 ```
 
-El `accessToken` se envía en `Authorization: Bearer <token>` y dura 15 minutos
-por defecto. El `refreshToken` dura 7 días, se rota en cada renovación y el
-anterior deja de ser válido.
+Variables importantes en producción: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`.
 
-### Endpoints
+### Frontend en Vercel
 
-- `POST /api/v1/auth/signup`: registro público. Siempre crea un `paciente`; si
-  se envía `role`, se ignora.
-- `POST /api/v1/auth/signin`: recibe `email` y `password`.
-- `POST /api/v1/auth/refresh-token`: recibe `refreshToken` y devuelve un par
-  nuevo de tokens.
-- `POST /api/v1/auth/logout`: recibe `refreshToken` y lo revoca.
-- `GET /api/v1/auth/profile`: requiere token de acceso. Devuelve los datos del
-  usuario y su `role`, que el frontend puede usar para elegir las pantallas.
-- `GET /api/v1/users`: lista los usuarios. Solo `admin`.
-- `POST /api/v1/users`: crea una cuenta con el rol indicado. Solo `admin`.
+1. Importar el repositorio y elegir `rehabhur` como *Root Directory*.
+2. Definir `VITE_API_URL=https://<servicio-api>.onrender.com/api/v1`.
+3. Desplegar. `vercel.json` ya configura el fallback SPA.
 
-### Roles y creación de cuentas
-
-- `paciente`: se registra solo con `/signup`.
-- `estudiante`, `docente` y `admin`: los crea un administrador con
-  `POST /api/v1/users`.
-- El rol "alumno" se representa como `estudiante`, igual que en
-  `/api/v1/persons`.
-
-### Proteger rutas
-
-```ts
-import { requireAuth, requireRole } from "../middlewares/auth.js";
-
-router.get("/", requireAuth(userService), requireRole("admin"), controller.findAll);
-```
-
-Los refresh tokens se guardan en memoria: al reiniciar el proceso los usuarios
-deben volver a iniciar sesión.
-
-### Cuentas de prueba
-
-| Rol | Email | Contraseña |
-| --- | --- | --- |
-| admin | `admin@rehabhur.com` | `Password123` |
-| docente | `docente@rehabhur.com` | `Password123` |
-| estudiante | `estudiante@rehabhur.com` | `Password123` |
-| paciente | `paciente@rehabhur.com` | `Password123` |
-
-## Docker
-
-El `Dockerfile` compila TypeScript en una primera etapa y en la imagen final
-deja solo las dependencias de producción. Para construir y correr localmente:
-
-```sh
-docker build -t ghcr.io/rehabhur/rehabhur-api:local .
-docker run --rm -p 3000:3000 --env-file .env ghcr.io/rehabhur/rehabhur-api:local
-```
-
-También se puede usar Docker Compose. Copiar `.env.example` a `.env` y
-configurar `JWT_SECRET`, `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`;
-el puerto PostgreSQL puede ajustarse con `POSTGRES_PORT`. Luego ejecutar:
-
-```sh
-docker compose up --build
-```
-
-El servicio queda en `http://localhost:3000` y expone `/health` para el
-healthcheck.
-
-## CI/CD e imágenes
-
-El workflow `.github/workflows/build.yml` corre en pull requests y push a
-`main` y `develop`:
-
-1. Instala dependencias, ejecuta typecheck, tests y build.
-2. Construye la imagen Docker.
-3. Publica la imagen en GitHub Container Registry solo en push.
-
-Los tests usan una clave exclusiva de prueba y no requieren secretos de GitHub.
-
-Tags publicados:
-
-| Evento | Tags |
-| --- | --- |
-| Push a `develop` | `develop`, `sha-<commit>` |
-| Push a `main` (merge de develop) | `latest`, `main`, `sha-<commit>` |
-
-En pull requests la imagen se construye pero no se publica.
-
-### Deploy en el servidor
-
-Copiar `docker-compose.yml` y un `.env` con `JWT_SECRET` al servidor y ejecutar:
-
-```sh
-docker compose pull
-docker compose up -d
-docker compose ps
-docker compose logs -f api
-```
-
-Producción usa `latest` por defecto. Para staging:
-
-```sh
-IMAGE_TAG=develop docker compose up -d
-```
-
-Para volver a una versión anterior, usar el tag `sha-<commit>`:
-
-```sh
-IMAGE_TAG=sha-abc1234 docker compose pull
-IMAGE_TAG=sha-abc1234 docker compose up -d
-```
-
-El paquete de GHCR debe tener habilitada la lectura para quienes vayan a
-descargar la imagen.
+> Las cookies de refresh viajan entre sitios distintos, por eso producción usa `SameSite=None; Secure`. Si el navegador bloquea cookies de terceros, iniciar sesión desde el dominio de la API o habilitar cookies de terceros para el sitio.

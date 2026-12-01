@@ -7,11 +7,11 @@ import { UserService } from "../services/user.service.js";
 export class UserController {
     constructor(private readonly service: UserService) { }
 
-    findAll = (
+    findAll = async (
         _req: Request,
         res: Response<UserResponseDto[]>
-    ): void => {
-        res.status(200).json(this.service.findAll());
+    ): Promise<void> => {
+        res.status(200).json(await this.service.findAll());
     };
 
     create = async (
