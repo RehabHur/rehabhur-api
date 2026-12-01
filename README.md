@@ -21,6 +21,8 @@ Crear la base (por ejemplo `rehabhur_dev`) y configurar `rehabhur-api/.env` a pa
 CREATE DATABASE rehabhur_dev;
 ```
 
+Para usar [Neon](https://neon.tech/), copiar desde **Connect** la cadena pooled en `DATABASE_URL` (host con `-pooler`) y la cadena directa en `DIRECT_URL` (sin `-pooler`). Agregar `sslmode=require` a ambas URLs. La API usa la conexión pooled; Prisma usa la directa para aplicar migraciones (`npm run db:migrate`).
+
 ### 2. API
 
 ```powershell
