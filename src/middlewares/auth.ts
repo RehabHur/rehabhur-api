@@ -17,7 +17,7 @@ declare global {
 }
 
 export const requireAuth = (users: UserService): RequestHandler => {
-    return (req, _res, next): void => {
+    return async (req, _res, next): Promise<void> => {
         const header = req.headers.authorization;
 
         if (!header?.startsWith("Bearer ")) {
@@ -41,7 +41,7 @@ export const requireAuth = (users: UserService): RequestHandler => {
         }
 
         try {
-            req.user = users.findById(Number(payload.sub));
+            req.user = await users.findById(Number(payload.sub));
         } catch {
             next(new AppError(401, "UNAUTHORIZED", "El usuario del token ya no existe"));
             return;

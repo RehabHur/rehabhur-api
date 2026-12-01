@@ -22,3 +22,6 @@ export const getDatabaseConnectionString = (): string => {
     }
     return url.toString();
 };
+
+export const getDatabaseMigrationConnectionString = (): string =>
+    process.env.DIRECT_URL?.trim() || getDatabaseConnectionString();

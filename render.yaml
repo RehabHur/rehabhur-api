@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: rehabhur-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run db:migrate && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rehabhur-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false
+      - key: COOKIE_SAME_SITE
+        value: none
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: PGSSLMODE
+        value: require
+
+databases:
+  - name: rehabhur-db
+    databaseName: rehabhur
+    user: rehabhur
+    plan: free

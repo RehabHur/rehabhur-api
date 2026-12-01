@@ -1,19 +1,25 @@
 import "dotenv/config";
 import type { SignOptions } from "jsonwebtoken";
 
-const jwtSecret = process.env.JWT_SECRET;
+const rawSecret = process.env.JWT_SECRET?.trim();
 
-if (!jwtSecret) {
+if (!rawSecret) {
     throw new Error("Falta configurar JWT_SECRET en el entorno");
 }
 
-const decodedSecret = Buffer.from(jwtSecret, "base64");
+// Se acepta una clave Base64 de 256 bits o cualquier secreto de 32+ caracteres
+// (los proveedores de hosting generan valores aleatorios largos).
+const decodedSecret = Buffer.from(rawSecret, "base64");
+const isBase64Key =
+    decodedSecret.length === 32 && decodedSecret.toString("base64") === rawSecret;
 
-if (decodedSecret.length !== 32 || decodedSecret.toString("base64") !== jwtSecret) {
-    throw new Error("JWT_SECRET debe ser una clave Base64 válida de 256 bits");
+if (!isBase64Key && rawSecret.length < 32) {
+    throw new Error(
+        "JWT_SECRET debe ser una clave Base64 de 256 bits o tener al menos 32 caracteres",
+    );
 }
 
-export const JWT_SECRET = jwtSecret;
+export const JWT_SECRET = rawSecret;
 
 export const ACCESS_TOKEN_TTL = (process.env.JWT_ACCESS_TTL?.trim() || "15m") as SignOptions["expiresIn"];
 export const REFRESH_TOKEN_TTL = (process.env.JWT_REFRESH_TTL?.trim() || "7d") as SignOptions["expiresIn"];

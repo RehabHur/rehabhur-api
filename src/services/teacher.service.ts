@@ -1,4 +1,5 @@
 import { TeacherRepository } from "../repository/teacher.repository.js";
+import { CommissionRepository } from "../repository/comission.repository.js";
 import { Teacher } from "../models/teacher.model.js";
 import {
   CreateTeacherDto,
@@ -9,7 +10,10 @@ import { AppError } from "../utils/AppError.js";
 import { paginate, type PaginatedResponse } from "../utils/pagination.js";
 
 export class TeacherService {
-  constructor(private readonly repository: TeacherRepository) {}
+  constructor(
+    private readonly repository: TeacherRepository,
+    private readonly commissionRepository: CommissionRepository,
+  ) {}
 
   async findAll(
     query: ListTeachersQuery = { page: 1, limit: 10 },
@@ -56,6 +60,23 @@ export class TeacherService {
       );
     }
 
+    if (data.commissionIds && data.commissionIds.length > 0) {
+      const foundCommissions = await this.commissionRepository.findByIds(
+        data.commissionIds,
+      );
+
+      if (foundCommissions.length !== data.commissionIds.length) {
+        const foundIds = new Set(foundCommissions.map((c) => c.id));
+        const missingIds = data.commissionIds.filter((id) => !foundIds.has(id));
+
+        throw new AppError(
+          404,
+          "COMMISSION_NOT_FOUND",
+          `Las siguientes comisiones no existen: ${missingIds.join(", ")}`,
+        );
+      }
+    }
+
     return this.repository.create(data);
   }
 
@@ -88,5 +109,36 @@ export class TeacherService {
   async delete(id: number): Promise<void> {
     await this.findById(id);
     await this.repository.delete(id);
+  }
+
+  async addCommissions(id: number, commissionIds: number[]): Promise<Teacher> {
+    await this.findById(id);
+    await this.validateCommissions(commissionIds);
+
+    return this.repository.addCommissions(id, commissionIds);
+  }
+
+
+  async removeCommissions(id: number, commissionIds: number[]): Promise<Teacher> {
+    await this.findById(id);
+    await this.validateCommissions(commissionIds);
+
+    return this.repository.removeCommissions(id, commissionIds);
+  }
+
+  private async validateCommissions(commissionIds: number[]): Promise<void> {
+    const foundCommissions =
+      await this.commissionRepository.findByIds(commissionIds);
+
+    if (foundCommissions.length !== commissionIds.length) {
+      const foundIds = new Set(foundCommissions.map((c) => c.id));
+      const missingIds = commissionIds.filter((id) => !foundIds.has(id));
+
+      throw new AppError(
+        404,
+        "COMMISSION_NOT_FOUND",
+        `Las siguientes comisiones no existen: ${missingIds.join(", ")}`,
+      );
+    }
   }
 }

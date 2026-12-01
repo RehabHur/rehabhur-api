@@ -21,4 +21,5 @@ export interface CreateUserData {
     email: string;
     passwordHash: string;
     role: UserRole;
+    nationality?: string;
 }

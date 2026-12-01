@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { getDatabaseConnectionString } from "./database.js";
+import {
+    getDatabaseConnectionString,
+    getDatabaseMigrationConnectionString,
+} from "./database.js";
 
 const variableNames = [
     "DATABASE_URL",
+    "DIRECT_URL",
     "PGHOST",
     "PGPORT",
     "PGDATABASE",
@@ -60,5 +64,21 @@ describe("getDatabaseConnectionString", () => {
         process.env.PGPORT = "70000";
 
         expect(getDatabaseConnectionString).toThrow("PGPORT debe ser un entero entre 1 y 65535");
+    });
+});
+
+describe("getDatabaseMigrationConnectionString", () => {
+    it("prefiere DIRECT_URL para migraciones", () => {
+        process.env.DATABASE_URL = "postgresql://db-pooler.example/api";
+        process.env.DIRECT_URL = "postgresql://db.example/api";
+
+        expect(getDatabaseMigrationConnectionString()).toBe("postgresql://db.example/api");
+    });
+
+    it("usa DATABASE_URL cuando DIRECT_URL no está configurada", () => {
+        process.env.DATABASE_URL = "postgresql://db.example/api";
+        delete process.env.DIRECT_URL;
+
+        expect(getDatabaseMigrationConnectionString()).toBe("postgresql://db.example/api");
     });
 });
