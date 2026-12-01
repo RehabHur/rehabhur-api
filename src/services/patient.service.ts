@@ -9,6 +9,9 @@ import {
 } from "../schemas/patient.schema.js";
 import { AppError } from "../utils/AppError.js";
 import { paginate, type PaginatedResponse } from "../utils/pagination.js";
+import type { Role } from "../models/role.model.js";
+
+type PatientListActor = { id: number; role: Role };
 
 export class PatientService {
   constructor(
@@ -18,10 +21,13 @@ export class PatientService {
 
   async findAll(
     query: ListPatientsQuery = { page: 1, limit: 10 },
+    actor: PatientListActor,
   ): Promise<PaginatedResponse<Patient>> {
     const search = query.search?.toLowerCase();
 
-    const patients = await this.repository.findAll();
+    const patients = actor.role === "estudiante"
+      ? await this.repository.findAllForStudent(actor.id)
+      : await this.repository.findAll();
 
     const matchesSearch = search
       ? patients.filter((patient) =>

@@ -19,6 +19,7 @@ import type {
 import { listPatientsQuerySchema } from "../schemas/patient.schema.js";
 import { PatientService } from "../services/patient.service.js";
 import type { PaginatedResponse } from "../utils/pagination.js";
+import { AppError } from "../utils/AppError.js";
 
 export class PatientController {
   constructor(private readonly service: PatientService) {}
@@ -31,7 +32,13 @@ export class PatientController {
       listPatientsQuerySchema,
       req.query,
     );
-    const result = await this.service.findAll(query);
+    if (!req.user) {
+      throw new AppError(401, "UNAUTHORIZED", "Se requiere un token de acceso");
+    }
+    const result = await this.service.findAll(query, {
+      id: req.user.id,
+      role: req.user.role,
+    });
     res.status(200).json({
       data: result.data.map((patient) => toPatientResponseDto(patient)),
       meta: result.meta,

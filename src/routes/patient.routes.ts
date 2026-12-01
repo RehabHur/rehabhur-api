@@ -20,12 +20,14 @@ const router = Router();
 router.use(authenticate);
 
 const staffOnly = requireRole("admin", "docente");
+const adminOnly = requireRole("admin");
+const patientAssignmentReader = requireRole("admin", "docente", "estudiante");
 
 router
-  .get("/", staffOnly, controller.findAll)
+  .get("/", patientAssignmentReader, controller.findAll)
   .get("/:id", staffOnly, validateIdParam, controller.findById)
   .get("/:id/programs", validateIdParam, controller.findPrograms)
-  .post("/", staffOnly, schemaValidator(createPatientSchema), controller.create)
+  .post("/", adminOnly, schemaValidator(createPatientSchema), controller.create)
   .post(
     "/:id/student",
     staffOnly,
@@ -35,12 +37,12 @@ router
   )
   .patch(
     "/:id",
-    staffOnly,
+    adminOnly,
     validateIdParam,
     schemaValidator(updatePatientSchema),
     controller.update,
   )
-  .delete("/:id", staffOnly, validateIdParam, controller.delete)
+  .delete("/:id", adminOnly, validateIdParam, controller.delete)
   .delete(
     "/:id/student",
     staffOnly,

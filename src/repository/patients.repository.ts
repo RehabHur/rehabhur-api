@@ -17,6 +17,18 @@ export class PatientRepository {
     return getPrismaClient().patient.findMany();
   }
 
+  async findAllForStudent(personId: number): Promise<Patient[]> {
+    if (process.env.NODE_ENV === "test") {
+      return patients
+        .filter((patient) => patient.students?.some((student) => student.id === personId))
+        .map((patient) => ({ ...patient }));
+    }
+
+    return getPrismaClient().patient.findMany({
+      where: { students: { some: { personId } } },
+    });
+  }
+
   async findById(id: number): Promise<Patient | null> {
     if (process.env.NODE_ENV === "test") {
       const patient = patients.find((item) => item.id === id);

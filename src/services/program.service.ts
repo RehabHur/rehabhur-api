@@ -86,7 +86,7 @@ export class ProgramService {
       );
     }
 
-    this.assertOwnerOrStaff(current, actor);
+    this.assertOwnerOrAdmin(current, actor);
 
     if (data.exercises) {
       await this.validateExercises(data.exercises);
@@ -105,7 +105,7 @@ export class ProgramService {
     const isTeacher = actor.role === "docente";
 
     if (status === "PENDING") {
-      if (!(isAdmin || isTeacher || current.createdById === actor.id)) {
+      if (!(isAdmin || current.createdById === actor.id)) {
         throw new AppError(403, "FORBIDDEN", "No podés enviar este programa a revisión");
       }
       if (current.status !== "DRAFT" && current.status !== "REJECTED") {
@@ -155,18 +155,28 @@ export class ProgramService {
     actor: ProgramActor,
   ): Promise<ProgramRecord> {
     const current = await this.findOrThrow(id);
-    this.assertOwnerOrStaff(current, actor);
+    const studentId = await this.assertStudentOwner(current, actor);
 
-    if (current.status === "APPROVED") {
+    if (current.status !== "DRAFT" && current.status !== "REJECTED") {
       throw new AppError(
         400,
         "PROGRAM_NOT_EDITABLE",
-        "No se pueden modificar asignaciones de un programa aprobado",
+        "Solo se pueden modificar asignaciones de programas en borrador o rechazados",
       );
     }
 
     if (!(await this.repository.patientExists(patientId))) {
       throw new AppError(404, "PATIENT_NOT_FOUND", "No se encontró el paciente");
+    }
+
+    if (
+      !(await this.repository.isPatientAssignedToStudent(patientId, studentId))
+    ) {
+      throw new AppError(
+        403,
+        "PATIENT_NOT_ASSIGNED_TO_STUDENT",
+        "Solo podés asignar pacientes que el docente te haya asignado",
+      );
     }
 
     return this.repository.assignPatient(id, patientId);
@@ -178,21 +188,41 @@ export class ProgramService {
     actor: ProgramActor,
   ): Promise<ProgramRecord> {
     const current = await this.findOrThrow(id);
-    this.assertOwnerOrStaff(current, actor);
+    await this.assertStudentOwner(current, actor);
+    if (current.status !== "DRAFT" && current.status !== "REJECTED") {
+      throw new AppError(
+        400,
+        "PROGRAM_NOT_EDITABLE",
+        "Solo se pueden modificar asignaciones de programas en borrador o rechazados",
+      );
+    }
     return this.repository.unassignPatient(id, patientId);
   }
 
   async delete(id: number, actor: ProgramActor): Promise<void> {
     const current = await this.findOrThrow(id);
-    this.assertOwnerOrStaff(current, actor);
+    this.assertOwnerOrAdmin(current, actor);
     await this.repository.delete(id);
   }
 
-  private assertOwnerOrStaff(program: ProgramRecord, actor: ProgramActor): void {
-    if (actor.role === "admin" || actor.role === "docente") return;
+  private assertOwnerOrAdmin(program: ProgramRecord, actor: ProgramActor): void {
+    if (actor.role === "admin") return;
     if (program.createdById !== actor.id) {
       throw new AppError(403, "FORBIDDEN", "No podés modificar este programa");
     }
+  }
+
+  private async assertStudentOwner(program: ProgramRecord, actor: ProgramActor): Promise<number> {
+    if (actor.role !== "estudiante" || program.createdById !== actor.id) {
+      throw new AppError(403, "FORBIDDEN", "Solo el estudiante creador puede asignar pacientes a este programa");
+    }
+
+    const studentId = await this.repository.findStudentIdByPersonId(actor.id);
+    if (!studentId || program.studentId !== studentId) {
+      throw new AppError(403, "FORBIDDEN", "El programa no está asociado al perfil del estudiante");
+    }
+
+    return studentId;
   }
 
   private async validateExercises(exercises: ProgramExerciseInput[]): Promise<void> {

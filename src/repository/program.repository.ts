@@ -1,4 +1,5 @@
 import type { Prisma } from "../generated/prisma/client.js";
+import { patients } from "../mocks/patient.mock.js";
 import { getPrismaClient } from "../lib/prisma.js";
 import type { CreateProgramDto, ListProgramsQuery, UpdateProgramDto } from "../schemas/program.schema.js";
 
@@ -125,6 +126,20 @@ export class ProgramRepository {
   async patientExists(patientId: number): Promise<boolean> {
     const count = await getPrismaClient().patient.count({ where: { id: patientId } });
     return count > 0;
+  }
+
+  async isPatientAssignedToStudent(patientId: number, studentId: number): Promise<boolean> {
+    if (process.env.NODE_ENV === "test") {
+      return patients.some((patient) =>
+        patient.id === patientId && patient.students?.some((student) => student.id === studentId),
+      );
+    }
+
+    const patient = await getPrismaClient().patient.findFirst({
+      where: { id: patientId, students: { some: { id: studentId } } },
+      select: { id: true },
+    });
+    return patient !== null;
   }
 
   async findStudentCommissionId(studentId: number): Promise<number | null> {
