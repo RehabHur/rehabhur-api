@@ -12,7 +12,7 @@ const nextIdentity = (prefix: string) => {
     sequence += 1;
     return {
         email: `${prefix}.${Date.now()}.${sequence}@example.com`,
-        dni: String(39_000_000 + sequence),
+        dni: String(Math.floor(10_000_000 + Math.random() * 89_999_999)),
     };
 };
 
