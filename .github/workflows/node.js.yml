@@ -23,6 +23,23 @@ jobs:
           - 22.x
           - 24.x
 
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rehabhur_test?schema=public
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rehabhur_test
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rehabhur_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -38,6 +55,12 @@ jobs:
       
       - name: Generate Prisma Client
         run: npx prisma generate
+
+      - name: Apply database migrations
+        run: npm run db:migrate
+
+      - name: Seed test database
+        run: npm run db:seed
 
       - name: Build
         run: npm run build
