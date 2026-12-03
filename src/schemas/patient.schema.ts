@@ -29,6 +29,14 @@ export const assignStudentsToPatientSchema = z.object({
     .min(1, "Debe enviar al menos un studentId"),
 });
 
+export const assignCommissionToPatientSchema = z.object({
+  commissionId: z
+    .number("El ID de la comisión debe ser un número o null")
+    .int("El ID de la comisión debe ser un número entero")
+    .positive("El ID de la comisión debe ser positivo")
+    .nullable(),
+});
+
 export const updatePatientSchema = createPatientSchema
   .partial()
   .extend({
@@ -42,6 +50,11 @@ export const updatePatientSchema = createPatientSchema
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
   });
+
+
+export type AssignCommissionToPatientDto = z.infer<
+  typeof assignCommissionToPatientSchema
+>;
 
 export const listPatientsQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().optional(),

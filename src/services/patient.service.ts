@@ -141,6 +141,19 @@ export class PatientService {
     return this.repository.removeStudents(patientId, studentIds);
   }
 
+  async assignCommission(
+    patientId: number,
+    commissionId: number | null,
+  ): Promise<Patient> {
+    await this.findById(patientId);
+
+    if (commissionId !== null) {
+      await this.validateCommissionExists(commissionId);
+    }
+
+    return this.repository.assignCommission(patientId, commissionId);
+  }
+
   private async validateStudentsExist(studentIds: number[]): Promise<void> {
     if (!this.studentRepository) return;
 
