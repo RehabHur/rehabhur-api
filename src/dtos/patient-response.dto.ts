@@ -7,6 +7,7 @@ export interface PatientResponseDto {
   last_name: string;
   email: string;
   dni: string;
+  commissionId: number | null;
   students?: Student[];
 }
 
@@ -20,7 +21,8 @@ export function toPatientResponseDto(
     last_name: patient.last_name,
     email: patient.email,
     dni: patient.dni,
-    students: patient.students
+    commissionId: patient.commissionId ?? null,
+    students: patient.students,
   };
 
   if (options?.includeStudents && patient.students !== undefined) {

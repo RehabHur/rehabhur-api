@@ -81,6 +81,7 @@ model Commission {
 
   teachers Teacher[]
   students Student[]
+  patients Patient[]
 
   @@map("commissions")
 }
@@ -113,6 +114,9 @@ model Patient {
   last_name String   @map("last_name")
   email     String   @unique
   dni       String   @unique
+
+  commissionId Int?
+  commission   Commission? @relation(fields: [commissionId], references: [id], onDelete: SetNull)
 
   students    Student[]
   assignments ProgramAssignment[]

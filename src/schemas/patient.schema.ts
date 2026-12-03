@@ -13,6 +13,11 @@ export const createPatientSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{7,8}$/, "El DNI debe contener entre 7 y 8 dígitos"),
+  commissionId: z
+    .number()
+    .int("El ID de la comisión debe ser un número entero")
+    .positive("El ID de la comisión debe ser positivo")
+    .optional(),
   studentIds: z
     .array(z.number().int().positive("El ID del estudiante debe ser positivo"))
     .optional(),
@@ -26,6 +31,14 @@ export const assignStudentsToPatientSchema = z.object({
 
 export const updatePatientSchema = createPatientSchema
   .partial()
+  .extend({
+    commissionId: z
+      .number()
+      .int("El ID de la comisión debe ser un número entero")
+      .positive("El ID de la comisión debe ser positivo")
+      .nullable()
+      .optional(),
+  })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
   });

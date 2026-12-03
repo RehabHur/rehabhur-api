@@ -1,5 +1,6 @@
 import { PatientRepository } from "../repository/patients.repository.js";
 import { StudentRepository } from "../repository/stuents.repository.js";
+import { CommissionRepository } from "../repository/comission.repository.js";
 import { Patient } from "../models/patient.model.js";
 import { Program } from "../models/program.model.js";
 import {
@@ -17,6 +18,7 @@ export class PatientService {
   constructor(
     private readonly repository: PatientRepository,
     private readonly studentRepository?: StudentRepository,
+    private readonly comissionRepository?: CommissionRepository,
   ) {}
 
   async findAll(
@@ -25,9 +27,10 @@ export class PatientService {
   ): Promise<PaginatedResponse<Patient>> {
     const search = query.search?.toLowerCase();
 
-    const patients = actor.role === "estudiante"
-      ? await this.repository.findAllForStudent(actor.id)
-      : await this.repository.findAll();
+    const patients =
+      actor.role === "estudiante"
+        ? await this.repository.findAllForStudent(actor.id)
+        : await this.repository.findAll();
 
     const matchesSearch = search
       ? patients.filter((patient) =>
@@ -71,6 +74,10 @@ export class PatientService {
       );
     }
 
+    if (data.commissionId !== undefined) {
+      await this.validateCommissionExists(data.commissionId);
+    }
+
     if (data.studentIds?.length) {
       await this.validateStudentsExist(data.studentIds);
     }
@@ -101,6 +108,10 @@ export class PatientService {
           "Ya existe otro paciente registrado con este DNI",
         );
       }
+    }
+
+    if (typeof data.commissionId === "number") {
+      await this.validateCommissionExists(data.commissionId);
     }
 
     if (data.studentIds?.length) {
@@ -149,5 +160,18 @@ export class PatientService {
     await this.findById(patientId);
 
     return this.repository!.findProgramsByPatient(patientId);
+  }
+
+  private async validateCommissionExists(commissionId: number): Promise<void> {
+    if (!this.comissionRepository) return;
+
+    const commission = await this.comissionRepository.findById(commissionId);
+    if (!commission) {
+      throw new AppError(
+        404,
+        "COMMISSION_NOT_FOUND",
+        `No se encontró la comisión con id ${commissionId}`,
+      );
+    }
   }
 }
