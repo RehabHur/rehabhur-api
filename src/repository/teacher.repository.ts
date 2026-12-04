@@ -69,8 +69,8 @@ export class TeacherRepository {
         commissions:
           commissionIds && commissionIds.length > 0
             ? {
-                connect: commissionIds.map((id) => ({ id })),
-              }
+              connect: commissionIds.map((id) => ({ id })),
+            }
             : undefined,
       },
       include: { commissions: true },
@@ -96,8 +96,8 @@ export class TeacherRepository {
         ...teacherData,
         commissions: commissionIds
           ? {
-              set: commissionIds.map((id) => ({ id })),
-            }
+            set: commissionIds.map((id) => ({ id })),
+          }
           : undefined,
       },
       include: { commissions: true },
@@ -188,6 +188,19 @@ export class TeacherRepository {
           disconnect: commissionIds.map((commissionId) => ({ id: commissionId })),
         },
       },
+      include: { commissions: true },
+    });
+  }
+
+
+  async findByPersonId(personId: number): Promise<Teacher | null> {
+    if (process.env.NODE_ENV === "test") {
+      const teacher = teachers.find((item) => item.personId === personId);
+      return teacher ? { ...teacher } : null;
+    }
+
+    return getPrismaClient().teacher.findUnique({
+      where: { personId },
       include: { commissions: true },
     });
   }
