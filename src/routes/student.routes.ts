@@ -8,13 +8,19 @@ import {
   updateStudentSchema,
   assignPatientsToStudentSchema,
 } from "../schemas/student.schema.js";
+
 import { StudentRepository } from "../repository/stuents.repository.js";
 import { CommissionRepository } from "../repository/comission.repository.js";
+import { PatientRepository } from "../repository/patients.repository.js";
+import { TeacherRepository } from "../repository/teacher.repository.js";
+
 import { StudentService } from "../services/student.service.js";
 
 const repository = new StudentRepository();
 const commissionRepository = new CommissionRepository();
-const service = new StudentService(repository, commissionRepository);
+const patientRepository = new PatientRepository()
+const teacherRepository = new TeacherRepository();
+const service = new StudentService(repository,commissionRepository , patientRepository , teacherRepository);
 const controller = new StudentController(service);
 const router = Router();
 

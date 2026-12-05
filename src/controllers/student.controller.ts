@@ -61,20 +61,10 @@ export class StudentController {
     res: Response,
   ) => {
     const studentId = Number(req.params.id);
-    const updated = await this.service.addPatients(studentId, req.body.patientIds);
-    res
-      .status(200)
-      .json(toStudentResponseDto(updated, { includeCommission: true, includePatients: true }));
-  };
-
-  removePatients = async (
-    req: Request<{ id: string }, StudentResponseDto, AssignPatientsToStudentDto>,
-    res: Response<StudentResponseDto>,
-  ): Promise<void> => {
-    const studentId = Number(req.params.id);
-    const updated = await this.service.removePatients(
+    const updated = await this.service.addPatients(
       studentId,
       req.body.patientIds,
+      req.user,
     );
     res
       .status(200)
@@ -85,4 +75,25 @@ export class StudentController {
         }),
       );
   };
-}
+
+  removePatients = async (
+    req: Request<{ id: string }, StudentResponseDto, AssignPatientsToStudentDto>,
+    res: Response<StudentResponseDto>,
+  ): Promise<void> => {
+    const studentId = Number(req.params.id);
+    const updated = await this.service.removePatients(
+      studentId,
+      req.body.patientIds,
+      req.user,
+    );
+    res
+      .status(200)
+      .json(
+        toStudentResponseDto(updated, {
+          includeCommission: true,
+          includePatients: true,
+        }),
+      );
+  };;
+};
+

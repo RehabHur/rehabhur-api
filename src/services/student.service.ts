@@ -1,6 +1,7 @@
 import { StudentRepository } from "../repository/stuents.repository.js";
 import { CommissionRepository } from "../repository/comission.repository.js";
 import { PatientRepository } from "../repository/patients.repository.js";
+import { TeacherRepository } from "../repository/teacher.repository.js";
 import type { Student } from "../models/student.model.js";
 import type {
   CreateStudentDto,
@@ -10,12 +11,18 @@ import type {
 import { AppError } from "../utils/AppError.js";
 import { paginate, type PaginatedResponse } from "../utils/pagination.js";
 
+export interface StudentActor {
+  id: number;
+  role: string;
+}
+
 export class StudentService {
   constructor(
     private readonly repository: StudentRepository,
     private readonly commissionRepository: CommissionRepository,
     private readonly patientRepository?: PatientRepository,
-  ) { }
+    private readonly teacherRepository?: TeacherRepository,
+  ) {}
 
   async findAll(
     query: ListStudentsQuery = { page: 1, limit: 10 },
@@ -26,10 +33,10 @@ export class StudentService {
 
     const matchesSearch = search
       ? students.filter((student) =>
-        [student.name, student.last_name, student.email, student.dni].some(
-          (value) => value.toLowerCase().includes(search),
-        ),
-      )
+          [student.name, student.last_name, student.email, student.dni].some(
+            (value) => value.toLowerCase().includes(search),
+          ),
+        )
       : students;
 
     const filtered = query.commissionId
@@ -110,8 +117,12 @@ export class StudentService {
     await this.repository.delete(id);
   }
 
-  async addPatients(studentId: number, patientIds: number[]): Promise<Student> {
-    await this.findById(studentId);
+  async addPatients(
+    studentId: number,
+    patientIds: number[],
+    actor?: StudentActor,
+  ): Promise<Student> {
+    const student = await this.assertCanManageStudentPatients(studentId, actor);
 
     if (this.patientRepository) {
       for (const patientId of patientIds) {
@@ -123,6 +134,14 @@ export class StudentService {
             `No se encontró el paciente con id ${patientId}`,
           );
         }
+
+        if (patient.commissionId !== student.commissionId) {
+          throw new AppError(
+            400,
+            "COMMISSION_MISMATCH",
+            `El paciente con id ${patientId} no pertenece a la misma comisión que el estudiante`,
+          );
+        }
       }
     }
 
@@ -132,10 +151,73 @@ export class StudentService {
   async removePatients(
     studentId: number,
     patientIds: number[],
+    actor?: StudentActor,
   ): Promise<Student> {
-    await this.findById(studentId);
+    const student = await this.assertCanManageStudentPatients(studentId, actor);
     await this.validatePatientsExist(patientIds);
+
+    const assignedIds = new Set((student.patients ?? []).map((p) => p.id));
+    for (const patientId of patientIds) {
+      if (!assignedIds.has(patientId)) {
+        throw new AppError(
+          400,
+          "PATIENT_NOT_ASSIGNED",
+          `El paciente con id ${patientId} no está asignado a este estudiante`,
+        );
+      }
+    }
+
     return this.repository.removePatients(studentId, patientIds);
+  }
+
+  private async assertCanManageStudentPatients(
+    studentId: number,
+    actor?: StudentActor,
+  ): Promise<Student> {
+    if (!actor) {
+      throw new AppError(401, "UNAUTHORIZED", "Se requiere un token de acceso");
+    }
+
+    const student = await this.findById(studentId);
+
+    if (student.commissionId == null) {
+      throw new AppError(
+        400,
+        "STUDENT_WITHOUT_COMMISSION",
+        "El estudiante debe tener una comisión asignada para gestionar pacientes",
+      );
+    }
+
+    if (actor.role === "docente") {
+      if (!this.teacherRepository) {
+        throw new AppError(
+          500,
+          "TEACHER_REPOSITORY_MISSING",
+          "No está configurado el repositorio de docentes",
+        );
+      }
+
+      const teacher = await this.teacherRepository.findByPersonId(actor.id);
+      const commission = await this.commissionRepository.findById(student.commissionId);
+
+      const teacherCommissions = teacher?.commissions ?? [];
+      const belongsToCommission =
+        Boolean(teacher) &&
+        Boolean(commission) &&
+        teacherCommissions.some((c) => c.id === student.commissionId);
+
+      if (!belongsToCommission) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "El docente no pertenece a la comisión del estudiante",
+        );
+      }
+    } else if (actor.role !== "admin") {
+      throw new AppError(403, "FORBIDDEN", "No tenés permisos para gestionar pacientes");
+    }
+
+    return student;
   }
 
   private async validatePatientsExist(patientIds: number[]): Promise<void> {
