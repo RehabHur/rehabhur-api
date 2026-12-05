@@ -274,4 +274,18 @@ export class StudentRepository {
       },
     });
   }
+
+
+
+  async findByPersonId(personId: number): Promise<Student | null> {
+    if (process.env.NODE_ENV === "test") {
+      const student = students.find((item) => item.personId === personId);
+      return student ? { ...student } : null;
+    }
+
+    return getPrismaClient().student.findUnique({
+      where: { personId },
+      include: { commission: true, patients: true },
+    });
+  }
 }

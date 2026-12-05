@@ -25,7 +25,7 @@ export class ProgramService {
     query: ListProgramsQuery = { page: 1, limit: 10 },
     actor: ProgramActor,
   ): Promise<PaginatedResponse<ProgramRecord>> {
-    const scoped: ListProgramsQuery = { ...query }
+    const scoped: ListProgramsQuery = { ...query };
 
     if (actor.role === "estudiante") {
       const studentId = await this.repository.findStudentIdByPersonId(actor.id);
@@ -53,17 +53,21 @@ export class ProgramService {
   }
 
   async create(data: CreateProgramDto, actor: ProgramActor): Promise<ProgramRecord> {
-    let studentId = data.studentId ?? null;
+    if (actor.role !== "estudiante") {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Solo un estudiante puede crear programas de ejercicios",
+      );
+    }
 
-    if (actor.role === "estudiante") {
-      studentId = await this.repository.findStudentIdByPersonId(actor.id);
-      if (!studentId) {
-        throw new AppError(
-          403,
-          "STUDENT_PROFILE_NOT_FOUND",
-          "El usuario no tiene un perfil de estudiante asociado",
-        );
-      }
+    const studentId = await this.repository.findStudentIdByPersonId(actor.id);
+    if (!studentId) {
+      throw new AppError(
+        403,
+        "STUDENT_PROFILE_NOT_FOUND",
+        "El usuario no tiene un perfil de estudiante asociado",
+      );
     }
 
     await this.validateExercises(data.exercises);
@@ -92,7 +96,14 @@ export class ProgramService {
       await this.validateExercises(data.exercises);
     }
 
-    return this.repository.update(id, data);
+    const updated = await this.repository.update(id, data);
+
+    
+    if (updated.status === "REJECTED") {
+      return this.repository.updateStatus(id, "DRAFT");
+    }
+
+    return updated;
   }
 
   async updateStatus(
@@ -110,6 +121,13 @@ export class ProgramService {
       }
       if (current.status !== "DRAFT" && current.status !== "REJECTED") {
         throw new AppError(400, "INVALID_STATUS", "Solo se envían a revisión borradores o rechazados");
+      }
+      if ((current.assignments?.length ?? 0) === 0) {
+        throw new AppError(
+          400,
+          "PROGRAM_WITHOUT_PATIENT",
+          "Debes asignar al menos un paciente antes de enviar el programa a revisión",
+        );
       }
       return this.repository.updateStatus(id, status);
     }
@@ -142,7 +160,7 @@ export class ProgramService {
       return this.repository.updateStatus(id, status);
     }
 
-    // status === "DRAFT"
+   
     if (!(isAdmin || current.createdById === actor.id)) {
       throw new AppError(403, "FORBIDDEN", "No podés devolver este programa a borrador");
     }

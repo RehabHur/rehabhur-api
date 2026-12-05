@@ -92,7 +92,7 @@ export class ProgramRepository {
     });
   }
 
-  async updateStatus(
+async updateStatus(
     id: number,
     status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED",
   ): Promise<ProgramRecord> {

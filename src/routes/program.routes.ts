@@ -1,7 +1,6 @@
 import { Router } from "express";
-
 import { ProgramController } from "../controllers/program.controller.js";
-import { requireAuth } from "../middlewares/auth.js";
+import { authenticate } from "../lib/authGuard.js";
 import { requireRole } from "../middlewares/auth.js";
 import { schemaValidator, validateIdParam } from "../middlewares/validate.js";
 import {
@@ -12,44 +11,56 @@ import {
 } from "../schemas/program.schema.js";
 import { ProgramRepository } from "../repository/program.repository.js";
 import { ExerciseRepository } from "../repository/exercises.repository.js";
-import { UserRepository } from "../repository/users.repository.js";
 import { ProgramService } from "../services/program.service.js";
-import { UserService } from "../services/user.service.js";
 
 const repository = new ProgramRepository();
 const exerciseRepository = new ExerciseRepository();
 const service = new ProgramService(repository, exerciseRepository);
-const userService = new UserService(new UserRepository());
 const controller = new ProgramController(service);
 const router = Router();
 
-router.use(requireAuth(userService));
+router.use(authenticate);
 
-const creatorsOnly = requireRole("admin", "docente", "estudiante");
+const estudianteOnly = requireRole("estudiante");
+const statusAllowed = requireRole("admin", "docente", "estudiante");
+const deleteAllowed = requireRole("admin", "estudiante");
 
 router
   .get("/", controller.findAll)
   .get("/:id", validateIdParam, controller.findById)
-  .post("/", creatorsOnly, schemaValidator(createProgramSchema), controller.create)
+  .post(
+    "/",
+    estudianteOnly,
+    schemaValidator(createProgramSchema),
+    controller.create,
+  )
+  .patch(
+    "/:id",
+    estudianteOnly,
+    validateIdParam,
+    schemaValidator(updateProgramSchema),
+    controller.update,
+  )
   .patch(
     "/:id/status",
+    statusAllowed,
     validateIdParam,
     schemaValidator(updateProgramStatusSchema),
     controller.updateStatus,
   )
   .post(
     "/:id/assign",
+    estudianteOnly,
     validateIdParam,
     schemaValidator(assignPatientSchema),
     controller.assignPatient,
   )
-  .delete("/:id/patients/:patientId", validateIdParam, controller.unassignPatient)
-  .patch(
-    "/:id",
+  .delete(
+    "/:id/assign/:patientId",
+    estudianteOnly,
     validateIdParam,
-    schemaValidator(updateProgramSchema),
-    controller.update,
+    controller.unassignPatient,
   )
-  .delete("/:id", validateIdParam, controller.delete);
+  .delete("/:id", deleteAllowed, validateIdParam, controller.delete);
 
 export default router;

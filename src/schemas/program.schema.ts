@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./pagination.schema.js";
 
-// Las fechas de programa son días calendario: las guardamos al mediodía UTC
-// para que no se corran un día al mostrarlas en cualquier zona horaria.
+
 const programDateSchema = z.coerce.date().transform((date) => {
   const normalized = new Date(date);
   normalized.setUTCHours(12, 0, 0, 0);
@@ -20,7 +19,6 @@ export const createProgramSchema = z.object({
   name: z.string().trim().min(3, "El nombre debe tener al menos 3 caracteres"),
   difficulty: z.string().trim().min(1, "La dificultad es obligatoria"),
   date: programDateSchema.optional(),
-  studentId: z.number().int().positive().optional(),
   exercises: z
     .array(programExerciseSchema)
     .min(1, "Debe incluir al menos un ejercicio"),
