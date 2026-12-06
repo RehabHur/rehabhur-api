@@ -33,6 +33,7 @@ export const updateProgramSchema = z
       .array(programExerciseSchema)
       .min(1, "Debe incluir al menos un ejercicio")
       .optional(),
+    comment: z.string().trim().max(2000).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
@@ -44,6 +45,11 @@ export const updateProgramStatusSchema = z.object({
 
 export const assignPatientSchema = z.object({
   patientId: z.number().int().positive(),
+});
+
+
+export const createClinicalCommentSchema = z.object({
+  message: z.string().trim().min(1, "El comentario no puede estar vacío").max(2000),
 });
 
 export const listProgramsQuerySchema = paginationQuerySchema.extend({

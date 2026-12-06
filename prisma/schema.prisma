@@ -13,6 +13,7 @@ datasource db {
 // ==========================================
 // ENUMS
 // ==========================================
+
 enum Role {
   admin
   docente
@@ -45,11 +46,12 @@ model Person {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  refreshTokens RefreshToken[]
-  student       Student?
-  teacher       Teacher?
-  patient       Patient?
-  createdPrograms Program[] @relation("ProgramCreator")
+  refreshTokens   RefreshToken[]
+  student         Student?
+  teacher         Teacher?
+  patient         Patient?
+  createdPrograms Program[]              @relation("ProgramCreator")
+  clinicalComments ProgramClinicalComment[]
 
   @@map("persons")
 }
@@ -97,7 +99,8 @@ model Teacher {
   email       String   @unique
   dni         String   @unique
 
-  commissions Commission[]
+  commissions       Commission[]
+  academicFeedbacks ProgramAcademicFeedback[]
 
   @@map("teachers")
 }
@@ -118,8 +121,8 @@ model Patient {
   commissionId Int?
   commission   Commission? @relation(fields: [commissionId], references: [id], onDelete: SetNull)
 
-  students    Student[]
-  assignments ProgramAssignment[]
+  students     Student[]
+  assignments  ProgramAssignment[]
 
   @@map("patients")
 }
@@ -131,14 +134,15 @@ model Student {
 
   name         String
   last_name    String      @map("last_name")
-  email        String      @unique
-  dni          String      @unique
+  email        String       @unique
+  dni          String       @unique
 
   commissionId Int?
   commission   Commission? @relation(fields: [commissionId], references: [id])
 
-  patients     Patient[]
-  programs     Program[]
+  patients          Patient[]
+  programs          Program[]
+  academicFeedbacks ProgramAcademicFeedback[]
 
   @@map("students")
 }
@@ -176,8 +180,10 @@ model Program {
   studentId   Int?
   student     Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
-  exercises   ProgramExercise[]
-  assignments ProgramAssignment[]
+  exercises         ProgramExercise[]
+  assignments       ProgramAssignment[]
+  academicFeedbacks ProgramAcademicFeedback[]
+  clinicalComments  ProgramClinicalComment[]
 
   @@map("programs")
 }
@@ -208,3 +214,62 @@ model ProgramAssignment {
   @@id([programId, patientId])
   @@map("program_assignments")
 }
+
+// ==========================================
+// FEEDBACKS Y COMENTARIOS
+// ==========================================
+
+model ProgramAcademicFeedback {
+  id              Int            @id @default(autoincrement())
+  programId       Int            @map("program_id")
+  program         Program        @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  studentId       Int            @map("student_id")
+  student         Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  teacherId       Int?           @map("teacher_id")
+  teacher         Teacher?       @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+
+  // Snapshot para conservar quién evaluó aunque cambien datos del docente
+  teacherName     String?        @map("teacher_name")
+  teacherLastName String?        @map("teacher_last_name")
+
+  authorRole      Role           @map("author_role")
+  programStatus   ProgramStatus? @map("program_status")
+  message         String?        // ← ahora opcional (auditoría sin comentario)
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  @@index([programId, createdAt])
+  @@index([studentId])
+  @@index([teacherId])
+  @@map("program_academic_feedbacks")
+}
+
+// Comentarios clínicos entre estudiante y paciente sobre un programa aprobado.
+// El autor siempre es una Person (estudiante o paciente); authorRole es snapshot.
+model ProgramClinicalComment {
+  id         Int      @id @default(autoincrement())
+  programId  Int      @map("program_id")
+  program    Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  authorId   Int      @map("author_id")
+  author     Person   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorRole Role     @map("author_role")
+
+  message    String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([programId, createdAt])
+  @@index([authorId])
+  @@map("program_clinical_comments")
+}
+
+
+
+
+
+
+
+
+
+
