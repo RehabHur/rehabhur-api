@@ -3,6 +3,7 @@ import { CommissionRepository } from "../repository/comission.repository.js";
 import { PatientRepository } from "../repository/patients.repository.js";
 import { TeacherRepository } from "../repository/teacher.repository.js";
 import type { Student } from "../models/student.model.js";
+import type { Patient } from "../models/patient.model.js";
 import type {
   CreateStudentDto,
   ListStudentsQuery,
@@ -115,6 +116,24 @@ export class StudentService {
   async delete(id: number): Promise<void> {
     await this.findById(id);
     await this.repository.delete(id);
+  }
+
+
+async findMyPatients(personId?: number): Promise<Patient[]> {
+    if (!personId) {
+      throw new AppError(401, "UNAUTHORIZED", "Se requiere un token de acceso");
+    }
+
+    const student = await this.repository.findByPersonId(personId);
+    if (!student) {
+      throw new AppError(
+        404,
+        "STUDENT_NOT_FOUND",
+        "No se encontró el perfil de estudiante para el usuario autenticado",
+      );
+    }
+
+    return student.patients ?? [];
   }
 
   async addPatients(

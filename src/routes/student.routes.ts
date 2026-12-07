@@ -18,13 +18,21 @@ import { StudentService } from "../services/student.service.js";
 
 const repository = new StudentRepository();
 const commissionRepository = new CommissionRepository();
-const patientRepository = new PatientRepository()
+const patientRepository = new PatientRepository();
 const teacherRepository = new TeacherRepository();
-const service = new StudentService(repository,commissionRepository , patientRepository , teacherRepository);
+const service = new StudentService(
+  repository,
+  commissionRepository,
+  patientRepository,
+  teacherRepository,
+);
 const controller = new StudentController(service);
 const router = Router();
 
 router.use(authenticate);
+
+router.get("/me/patients", requireRole("estudiante"), controller.findPatients);
+
 router.use(requireRole("admin", "docente"));
 const adminOnly = requireRole("admin");
 
@@ -46,9 +54,9 @@ router
   )
   .delete("/:id", adminOnly, validateIdParam, controller.delete)
   .delete(
-  "/:id/patients",
-  schemaValidator(assignPatientsToStudentSchema),
-  controller.removePatients,
-);
+    "/:id/patients",
+    schemaValidator(assignPatientsToStudentSchema),
+    controller.removePatients,
+  );
 
 export default router;

@@ -56,6 +56,12 @@ export class StudentController {
   };
 
 
+findPatients = async (req: Request, res: Response) => {
+    const patients = await this.service.findMyPatients(req.user?.id);
+    res.status(200).json(patients);
+  };
+
+
   addPatients = async (
     req: Request<{ id: string }, StudentResponseDto, AssignPatientsToStudentDto>,
     res: Response,
