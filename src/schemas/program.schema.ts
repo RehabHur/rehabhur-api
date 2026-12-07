@@ -33,7 +33,6 @@ export const updateProgramSchema = z
       .array(programExerciseSchema)
       .min(1, "Debe incluir al menos un ejercicio")
       .optional(),
-    comment: z.string().trim().max(2000).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
@@ -41,6 +40,7 @@ export const updateProgramSchema = z
 
 export const updateProgramStatusSchema = z.object({
   status: z.enum(["DRAFT", "PENDING", "APPROVED", "REJECTED"]),
+  comment: z.string().trim().max(2000).optional(),
 });
 
 export const assignPatientSchema = z.object({

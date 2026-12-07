@@ -5,6 +5,13 @@ import {
   toProgramResponseDto,
   type ProgramResponseDto,
 } from "../dtos/program-response.dto.js";
+
+import {
+  toClinicalCommentResponseDto,
+  type ClinicalCommentResponseDto,
+} from "../dtos/clinicalComment-response.dto.js";
+
+
 import {
   listProgramsQuerySchema,
   type AssignPatientDto,
@@ -12,12 +19,14 @@ import {
   type UpdateProgramDto,
   type UpdateProgramStatusDto,
 } from "../schemas/program.schema.js";
+
+import { CreateClinicalCommentDto } from "../schemas/clinicalCommentSchema.js"
 import { parseListQuery } from "../middlewares/validate.js";
 import type { PaginatedResponse } from "../utils/pagination.js";
 import { AppError } from "../utils/AppError.js";
 
 export class ProgramController {
-  constructor(private readonly service: ProgramService) {}
+  constructor(private readonly service: ProgramService) { }
 
   findAll = async (
     req: Request,
@@ -67,6 +76,7 @@ export class ProgramController {
       Number(req.params.id),
       req.body.status,
       this.actor(req),
+      req.body.comment,
     );
     res.status(200).json(toProgramResponseDto(updated));
   };
@@ -109,4 +119,41 @@ export class ProgramController {
     }
     return { id: req.user.id, role: req.user.role };
   }
+
+
+  addClinicalComment = async (
+    req: Request<{ id: string }, {}, CreateClinicalCommentDto>,
+    res: Response,
+  ): Promise<void> => {
+    const comment = await this.service.addClinicalComment(
+      Number(req.params.id),
+      req.body.message,
+      this.actor(req),
+    );
+    res.status(201).json({ data: toClinicalCommentResponseDto(comment) });
+  };
+
+
+  getClinicalComments = async (
+    req: Request<{ id: string }>,
+    res: Response,
+  ): Promise<void> => {
+    const comments = await this.service.getClinicalComments(
+      Number(req.params.id),
+      this.actor(req),
+    );
+    res.status(200).json({ data: comments.map(toClinicalCommentResponseDto) });
+  };
+
+
+  getAcademicFeedback = async (
+    req: Request<{ id: string }>,
+    res: Response,
+  ): Promise<void> => {
+    const feedback = await this.service.getAcademicFeedback(
+      Number(req.params.id),
+      this.actor(req),
+    );
+    res.status(200).json({ data: feedback });
+  };
 }

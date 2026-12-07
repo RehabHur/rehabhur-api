@@ -9,6 +9,9 @@ import {
   updateProgramSchema,
   updateProgramStatusSchema,
 } from "../schemas/program.schema.js";
+
+import {createClinicalCommentSchema} from "../schemas/clinicalCommentSchema.js"
+
 import { ProgramRepository } from "../repository/program.repository.js";
 import { ExerciseRepository } from "../repository/exercises.repository.js";
 import { ProgramService } from "../services/program.service.js";
@@ -24,6 +27,11 @@ router.use(authenticate);
 const estudianteOnly = requireRole("estudiante");
 const statusAllowed = requireRole("admin", "docente", "estudiante");
 const deleteAllowed = requireRole("admin", "estudiante");
+
+
+const commentAllowed = requireRole("paciente", "estudiante");
+const readCommentsAllowed = requireRole("paciente", "estudiante", "docente", "admin");
+const readFeedbackAllowed = requireRole("estudiante", "docente", "admin");
 
 router
   .get("/", controller.findAll)
@@ -55,11 +63,24 @@ router
     schemaValidator(assignPatientSchema),
     controller.assignPatient,
   )
-  .delete(
-    "/:id/assign/:patientId",
-    estudianteOnly,
+  .post(
+    "/:id/comments",
+    commentAllowed,
     validateIdParam,
-    controller.unassignPatient,
+    schemaValidator(createClinicalCommentSchema),
+    controller.addClinicalComment,
+  )
+  .get(
+    "/:id/comments",
+    readCommentsAllowed,
+    validateIdParam,
+    controller.getClinicalComments,
+  )
+  .get(
+    "/:id/feedback",
+    readFeedbackAllowed,
+    validateIdParam,
+    controller.getAcademicFeedback,
   )
   .delete("/:id", deleteAllowed, validateIdParam, controller.delete);
 

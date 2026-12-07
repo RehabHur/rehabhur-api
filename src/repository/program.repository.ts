@@ -188,4 +188,57 @@ async updateStatus(
     }
     return program;
   }
+
+
+   
+  async createAcademicFeedback(data: {
+    programId: number;
+    studentId: number;
+    teacherId: number | null;
+    teacherName: string | null;
+    teacherLastName: string | null;
+    authorRole: "estudiante" | "docente" | "admin" | "paciente";
+    programStatus: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
+    message: string | null;
+  }) {
+    return getPrismaClient().programAcademicFeedback.create({ data });
+  }
+
+  
+  async findAcademicFeedbackByProgram(programId: number) {
+    return getPrismaClient().programAcademicFeedback.findMany({
+      where: { programId },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+ 
+  async createClinicalComment(data: {
+    programId: number;
+    authorId: number;
+    authorRole: "estudiante" | "paciente";
+    message: string;
+  }) {
+    return getPrismaClient().programClinicalComment.create({
+      data,
+      include: { author: true }, // Para traer nombre y apellido
+    });
+  }
+
+  
+  async findClinicalCommentsByProgram(programId: number) {
+    return getPrismaClient().programClinicalComment.findMany({
+      where: { programId },
+      orderBy: { createdAt: "asc" },
+      include: { author: true },
+    });
+  }
+
+  
+  async isPatientAssignedToProgram(patientId: number, programId: number): Promise<boolean> {
+    const count = await getPrismaClient().programAssignment.count({
+      where: { patientId, programId },
+    });
+    return count > 0;
+  }
 }
