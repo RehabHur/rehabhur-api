@@ -8,6 +8,7 @@ import {
   createProgramSchema,
   updateProgramSchema,
   updateProgramStatusSchema,
+  removePatientSchema
 } from "../schemas/program.schema.js";
 
 import {createClinicalCommentSchema} from "../schemas/clinicalCommentSchema.js"
@@ -63,6 +64,11 @@ router
     schemaValidator(assignPatientSchema),
     controller.assignPatient,
   )
+  .delete("/:id/unassignPatient",
+    estudianteOnly,
+    validateIdParam,
+    schemaValidator(removePatientSchema),
+    controller.unassignPatient,)
   .post(
     "/:id/comments",
     commentAllowed,

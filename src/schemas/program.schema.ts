@@ -48,6 +48,11 @@ export const assignPatientSchema = z.object({
 });
 
 
+export const removePatientSchema = z.object({
+  patientId: z.number().int().positive(),
+});
+
+
 export const createClinicalCommentSchema = z.object({
   message: z.string().trim().min(1, "El comentario no puede estar vacío").max(2000),
 });
