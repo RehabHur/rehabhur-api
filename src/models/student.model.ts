@@ -4,6 +4,7 @@ import type { Program } from "./program.model.js";
 
 export interface Student {
   id: number;
+  personId?: number | null;
   name: string;
   last_name: string;
   email: string;

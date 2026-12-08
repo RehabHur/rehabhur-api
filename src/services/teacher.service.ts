@@ -1,6 +1,9 @@
 import { TeacherRepository } from "../repository/teacher.repository.js";
 import { CommissionRepository } from "../repository/comission.repository.js";
+import { StudentRepository } from "../repository/stuents.repository.js";
+import { PatientRepository } from "../repository/patients.repository.js";
 import { Teacher } from "../models/teacher.model.js";
+import { Student } from "../models/student.model.js";
 import {
   CreateTeacherDto,
   ListTeachersQuery,
@@ -13,7 +16,9 @@ export class TeacherService {
   constructor(
     private readonly repository: TeacherRepository,
     private readonly commissionRepository: CommissionRepository,
-  ) {}
+    private readonly studentRepository: StudentRepository,
+    private readonly patientRepository: PatientRepository,
+  ) { }
 
   async findAll(
     query: ListTeachersQuery = { page: 1, limit: 10 },
@@ -24,10 +29,10 @@ export class TeacherService {
 
     const matchesSearch = search
       ? teachers.filter((teacher) =>
-          [teacher.name, teacher.last_name, teacher.email, teacher.dni].some(
-            (value) => value.toLowerCase().includes(search),
-          ),
-        )
+        [teacher.name, teacher.last_name, teacher.email, teacher.dni].some(
+          (value) => value.toLowerCase().includes(search),
+        ),
+      )
       : teachers;
 
     return paginate(matchesSearch, query);
@@ -139,6 +144,115 @@ export class TeacherService {
         "COMMISSION_NOT_FOUND",
         `Las siguientes comisiones no existen: ${missingIds.join(", ")}`,
       );
+    }
+  }
+
+
+  async assignPatientsToStudent(
+    personId: number,
+    studentId: number,
+    patientIds: number[],
+  ): Promise<Student> {
+    if (!this.studentRepository || !this.patientRepository) {
+      throw new AppError(
+        500,
+        "INTERNAL_SERVER_ERROR",
+        "Repositorios de estudiante o paciente no configurados",
+      );
+    }
+
+    await this.validateSharedCommission(personId, studentId, patientIds);
+
+    return this.studentRepository.addPatients(studentId, patientIds);
+  }
+
+  async removePatientsFromStudent(
+    personId: number,
+    studentId: number,
+    patientIds: number[],
+  ): Promise<Student> {
+    if (!this.studentRepository || !this.patientRepository) {
+      throw new AppError(
+        500,
+        "INTERNAL_SERVER_ERROR",
+        "Repositorios de estudiante o paciente no configurados",
+      );
+    }
+
+    await this.validateSharedCommission(personId, studentId, patientIds);
+
+    return this.studentRepository.removePatients(studentId, patientIds);
+  }
+
+  private async validateSharedCommission(
+    personId: number,
+    studentId: number,
+    patientIds: number[],
+  ): Promise<void> {
+    
+    const teacher = await this.repository.findByPersonId(personId);
+    if (!teacher) {
+      throw new AppError(
+        404,
+        "TEACHER_NOT_FOUND",
+        "No se encontró un perfil de docente asociado a tu usuario",
+      );
+    }
+
+    const teacherCommissions = teacher.commissions ?? [];
+    if (teacherCommissions.length === 0) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "El docente no tiene comisiones asignadas",
+      );
+    }
+
+
+    const student = await this.studentRepository!.findById(studentId);
+    if (!student) {
+      throw new AppError(404, "STUDENT_NOT_FOUND", "No se encontró el estudiante");
+    }
+
+    if (student.commissionId === null || student.commissionId === undefined) {
+      throw new AppError(
+        400,
+        "STUDENT_WITHOUT_COMMISSION",
+        "El estudiante no tiene una comisión asignada",
+      );
+    }
+
+
+    const teacherBelongsToStudentCommission = teacherCommissions.some(
+      (commission) => commission.id === student.commissionId,
+    );
+
+    if (!teacherBelongsToStudentCommission) {
+      throw new AppError(
+        403,
+        "COMMISSION_MISMATCH",
+        "No tenés permisos para gestionar estudiantes de otra comisión",
+      );
+    }
+
+
+    for (const patientId of patientIds) {
+      const patient = await this.patientRepository!.findById(patientId);
+      if (!patient) {
+        throw new AppError(
+          404,
+          "PATIENT_NOT_FOUND",
+          `No se encontró el paciente con id ${patientId}`,
+        );
+      }
+
+      if (patient.commissionId !== student.commissionId) {
+        throw new AppError(
+          403,
+          "COMMISSION_MISMATCH",
+          `El paciente con id ${patientId} no pertenece a la misma comisión del estudiante`,
+        );
+      }
     }
   }
 }
