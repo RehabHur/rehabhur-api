@@ -246,6 +246,7 @@ export class ProgramService {
     actor: ProgramActor,
   ): Promise<ProgramRecord> {
     const current = await this.findOrThrow(id);
+    const studentId = await this.assertStudentOwner(current, actor);
     await this.assertStudentOwner(current, actor);
     if (current.status !== "DRAFT" && current.status !== "REJECTED") {
       throw new AppError(
@@ -254,6 +255,22 @@ export class ProgramService {
         "Solo se pueden modificar asignaciones de programas en borrador o rechazados",
       );
     }
+
+
+    if (!(await this.repository.patientExists(patientId))) {
+      throw new AppError(404, "PATIENT_NOT_FOUND", "No se encontró el paciente");
+    }
+
+    if (
+      !(await this.repository.isPatientAssignedToStudent(patientId, studentId))
+    ) {
+      throw new AppError(
+        403,
+        "PATIENT_NOT_ASSIGNED_TO_STUDENT",
+        "Solo podés asignar pacientes que el docente te haya asignado",
+      );
+    }
+
     return this.repository.unassignPatient(id, patientId);
   }
 

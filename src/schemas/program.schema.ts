@@ -69,5 +69,6 @@ export type CreateProgramDto = z.infer<typeof createProgramSchema>;
 export type UpdateProgramDto = z.infer<typeof updateProgramSchema>;
 export type UpdateProgramStatusDto = z.infer<typeof updateProgramStatusSchema>;
 export type AssignPatientDto = z.infer<typeof assignPatientSchema>;
+export type UnassinggnPatientDto = z.infer<typeof removePatientSchema>;
 export type ListProgramsQuery = z.infer<typeof listProgramsQuerySchema>;
 export type ProgramExerciseInput = z.infer<typeof programExerciseSchema>;

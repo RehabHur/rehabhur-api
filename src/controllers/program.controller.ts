@@ -15,6 +15,7 @@ import {
 import {
   listProgramsQuerySchema,
   type AssignPatientDto,
+  type UnassinggnPatientDto,
   type CreateProgramDto,
   type UpdateProgramDto,
   type UpdateProgramStatusDto,
@@ -94,12 +95,12 @@ export class ProgramController {
   };
 
   unassignPatient = async (
-    req: Request<{ id: string; patientId: string }>,
+    req: Request<{ id: string }, {}, UnassinggnPatientDto>,
     res: Response<ProgramResponseDto>,
   ): Promise<void> => {
     const updated = await this.service.unassignPatient(
       Number(req.params.id),
-      Number(req.params.patientId),
+      req.body.patientId,
       this.actor(req),
     );
     res.status(200).json(toProgramResponseDto(updated));
