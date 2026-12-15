@@ -1,0 +1,48 @@
+name: Apply database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_bootstrap:
+        description: "Ejecutar db:bootstrap (no destructivo) después de migrar"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Prisma migrate deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PGSSLMODE: require
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Validate DATABASE_URL secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Falta configurar el secreto DATABASE_URL en Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply database migrations
+        run: npm run db:migrate
+
+      - name: Bootstrap initial data
+        if: ${{ inputs.run_bootstrap }}
+        run: npm run db:bootstrap
