@@ -1,4 +1,5 @@
 import type { Prisma } from "../generated/prisma/client.js";
+import { patients } from "../mocks/patient.mock.js";
 import { getPrismaClient } from "../lib/prisma.js";
 import type { CreateProgramDto, ListProgramsQuery, UpdateProgramDto } from "../schemas/program.schema.js";
 
@@ -91,7 +92,7 @@ export class ProgramRepository {
     });
   }
 
-  async updateStatus(
+async updateStatus(
     id: number,
     status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED",
   ): Promise<ProgramRecord> {
@@ -125,6 +126,20 @@ export class ProgramRepository {
   async patientExists(patientId: number): Promise<boolean> {
     const count = await getPrismaClient().patient.count({ where: { id: patientId } });
     return count > 0;
+  }
+
+  async isPatientAssignedToStudent(patientId: number, studentId: number): Promise<boolean> {
+    if (process.env.NODE_ENV === "test") {
+      return patients.some((patient) =>
+        patient.id === patientId && patient.students?.some((student) => student.id === studentId),
+      );
+    }
+
+    const patient = await getPrismaClient().patient.findFirst({
+      where: { id: patientId, students: { some: { id: studentId } } },
+      select: { id: true },
+    });
+    return patient !== null;
   }
 
   async findStudentCommissionId(studentId: number): Promise<number | null> {
@@ -172,5 +187,58 @@ export class ProgramRepository {
       throw new Error(`No se encontró el programa ${id}`);
     }
     return program;
+  }
+
+
+   
+  async createAcademicFeedback(data: {
+    programId: number;
+    studentId: number;
+    teacherId: number | null;
+    teacherName: string | null;
+    teacherLastName: string | null;
+    authorRole: "estudiante" | "docente" | "admin" | "paciente";
+    programStatus: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
+    message: string | null;
+  }) {
+    return getPrismaClient().programAcademicFeedback.create({ data });
+  }
+
+  
+  async findAcademicFeedbackByProgram(programId: number) {
+    return getPrismaClient().programAcademicFeedback.findMany({
+      where: { programId },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+ 
+  async createClinicalComment(data: {
+    programId: number;
+    authorId: number;
+    authorRole: "estudiante" | "paciente";
+    message: string;
+  }) {
+    return getPrismaClient().programClinicalComment.create({
+      data,
+      include: { author: true }, // Para traer nombre y apellido
+    });
+  }
+
+  
+  async findClinicalCommentsByProgram(programId: number) {
+    return getPrismaClient().programClinicalComment.findMany({
+      where: { programId },
+      orderBy: { createdAt: "asc" },
+      include: { author: true },
+    });
+  }
+
+  
+  async isPatientAssignedToProgram(patientId: number, programId: number): Promise<boolean> {
+    const count = await getPrismaClient().programAssignment.count({
+      where: { patientId, programId },
+    });
+    return count > 0;
   }
 }

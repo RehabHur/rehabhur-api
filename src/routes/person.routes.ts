@@ -17,8 +17,8 @@ router.use(authenticate);
 const adminOnly = requireRole("admin");
 
 router
-  .get("/", controller.findAll)
-  .get("/:id", validateIdParam, controller.findById)
+  .get("/", adminOnly, controller.findAll)
+  .get("/:id", adminOnly, validateIdParam, controller.findById)
   .post("/", adminOnly, schemaValidator(createPersonSchema), controller.create)
   .patch("/:id", adminOnly, validateIdParam, schemaValidator(updatePersonSchema), controller.update)
   .delete("/:id", adminOnly, validateIdParam, controller.delete);

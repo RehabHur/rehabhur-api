@@ -8,13 +8,21 @@ import {
   listTeachersQuerySchema,
   type CreateTeacherDto,
   type UpdateTeacherDto,
-  type TeacherCommissionsDto
+  type TeacherCommissionsDto,
+  type TeacherAssignPatientsDto,
 } from "../schemas/teacher.schema.js";
+
+import {
+  type StudentResponseDto,
+  toStudentResponseDto,
+} from "../dtos/student-response.dto.js";
+
+
 import { parseListQuery } from "../middlewares/validate.js";
 import type { PaginatedResponse } from "../utils/pagination.js";
 
 export class TeacherController {
-  constructor(private readonly service: TeacherService) {}
+  constructor(private readonly service: TeacherService) { }
 
   findAll = async (
     req: Request,
@@ -76,5 +84,45 @@ export class TeacherController {
       req.body.commissionIds,
     );
     res.status(200).json(toTeacherResponseDto(updated));
+  };
+
+
+
+  assignPatientsToStudent = async (
+    req: Request<{ id: string }, StudentResponseDto, TeacherAssignPatientsDto>,
+    res: Response<StudentResponseDto>,
+  ): Promise<void> => {
+    const studentId = Number(req.params.id);
+    const updated = await this.service.assignPatientsToStudent(
+      req.user!.id,
+      studentId,
+      req.body.patientIds,
+    );
+
+    res.status(200).json(
+      toStudentResponseDto(updated, {
+        includeCommission: true,
+        includePatients: true,
+      }),
+    );
+  };
+
+  removePatientsFromStudent = async (
+    req: Request<{ id: string }, StudentResponseDto, TeacherAssignPatientsDto>,
+    res: Response<StudentResponseDto>,
+  ): Promise<void> => {
+    const studentId = Number(req.params.id);
+    const updated = await this.service.removePatientsFromStudent(
+      req.user!.id,
+      studentId,
+      req.body.patientIds,
+    );
+
+    res.status(200).json(
+      toStudentResponseDto(updated, {
+        includeCommission: true,
+        includePatients: true,
+      }),
+    );
   };
 }

@@ -17,6 +17,18 @@ export class PatientRepository {
     return getPrismaClient().patient.findMany();
   }
 
+  async findAllForStudent(personId: number): Promise<Patient[]> {
+    if (process.env.NODE_ENV === "test") {
+      return patients
+        .filter((patient) => patient.students?.some((student) => student.id === personId))
+        .map((patient) => ({ ...patient }));
+    }
+
+    return getPrismaClient().patient.findMany({
+      where: { students: { some: { personId } } },
+    });
+  }
+
   async findById(id: number): Promise<Patient | null> {
     if (process.env.NODE_ENV === "test") {
       const patient = patients.find((item) => item.id === id);
@@ -187,5 +199,30 @@ export class PatientRepository {
         exercises: { include: { exercise: true }, orderBy: { order: "asc" } },
       },
     }) as unknown as Promise<Program[]>;
+  }
+
+
+
+  async assignCommission(
+    patientId: number,
+    commissionId: number | null,
+  ): Promise<Patient> {
+    if (process.env.NODE_ENV === "test") {
+      const index = patients.findIndex((patient) => patient.id === patientId);
+      if (index === -1) {
+        throw new Error("No se encontró el paciente de prueba");
+      }
+
+      patients[index] = {
+        ...patients[index]!,
+        commissionId,
+      };
+      return { ...patients[index]! };
+    }
+
+    return getPrismaClient().patient.update({
+      where: { id: patientId },
+      data: { commissionId },
+    });
   }
 }

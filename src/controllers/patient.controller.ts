@@ -12,6 +12,7 @@ import {
 import { parseListQuery } from "../middlewares/validate.js";
 import type {
   AssignStudentsToPatientDto,
+  AssignCommissionToPatientDto,
   CreatePatientDto,
   ListPatientsQuery,
   UpdatePatientDto,
@@ -19,6 +20,7 @@ import type {
 import { listPatientsQuerySchema } from "../schemas/patient.schema.js";
 import { PatientService } from "../services/patient.service.js";
 import type { PaginatedResponse } from "../utils/pagination.js";
+import { AppError } from "../utils/AppError.js";
 
 export class PatientController {
   constructor(private readonly service: PatientService) {}
@@ -31,7 +33,13 @@ export class PatientController {
       listPatientsQuerySchema,
       req.query,
     );
-    const result = await this.service.findAll(query);
+    if (!req.user) {
+      throw new AppError(401, "UNAUTHORIZED", "Se requiere un token de acceso");
+    }
+    const result = await this.service.findAll(query, {
+      id: req.user.id,
+      role: req.user.role,
+    });
     res.status(200).json({
       data: result.data.map((patient) => toPatientResponseDto(patient)),
       meta: result.meta,
@@ -108,11 +116,29 @@ export class PatientController {
       .json(toPatientResponseDto(updated, { includeStudents: true }));
   };
 
+  assignCommission = async (
+    req: Request<
+      { id: string },
+      PatientResponseDto,
+      AssignCommissionToPatientDto
+    >,
+    res: Response<PatientResponseDto>,
+  ): Promise<void> => {
+    const patientId = Number(req.params.id);
+    const updated = await this.service.assignCommission(
+      patientId,
+      req.body.commissionId,
+    );
+    res.status(200).json(toPatientResponseDto(updated));
+  };
+
   findPrograms = async (
     req: Request<{ id: string }>,
     res: Response,
   ): Promise<void> => {
     const programs = await this.service.findPrograms(Number(req.params.id));
-    res.status(200).json(programs.map((program) => toProgramResponseDto(program as never)));
+    res
+      .status(200)
+      .json(programs.map((program) => toProgramResponseDto(program as never)));
   };
 }
