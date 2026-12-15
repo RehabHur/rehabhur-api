@@ -9,6 +9,7 @@ import {
   createPatientSchema,
   updatePatientSchema,
   assignStudentsToPatientSchema,
+  assignCommissionToPatientSchema
 } from "../schemas/patient.schema.js";
 import { PatientService } from "../services/patient.service.js";
 
@@ -41,6 +42,13 @@ router
     validateIdParam,
     schemaValidator(updatePatientSchema),
     controller.update,
+  )
+  .patch(
+    "/:id/commission",
+    adminOnly,
+    validateIdParam,
+    schemaValidator(assignCommissionToPatientSchema),
+    controller.assignCommission,
   )
   .delete("/:id", adminOnly, validateIdParam, controller.delete)
   .delete(

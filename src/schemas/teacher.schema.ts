@@ -25,12 +25,20 @@ export const teacherCommissionParamsSchema = z.object({
   commissionId: z.coerce.number().int().positive(),
 });
 
+export const teacherAssignPatientsSchema = z.object({
+  patientIds: z
+    .array(z.number().int().positive("El ID del paciente debe ser positivo"))
+    .min(1, "Debes enviar al menos un paciente")
+    .transform((ids) => [...new Set(ids)]),
+});
 
 export const updateTeacherSchema = createTeacherSchema
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
   });
+
+export type TeacherAssignPatientsDto = z.infer<typeof teacherAssignPatientsSchema>;
 
 export const listTeachersQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().optional(),

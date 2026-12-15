@@ -6,5 +6,6 @@ export interface Patient {
   last_name: string;
   email: string;
   dni: string;
+  commissionId?: number | null;
   students?: Student[];
 }
